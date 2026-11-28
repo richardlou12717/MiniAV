@@ -130,6 +130,12 @@ internal static class SuspendedLaunchRegression
 
     internal static void StartCompletedScanDescendant(string marker)
     {
+        StartIdleFixtureDescendant(marker);
+        Console.WriteLine("SCAN_COMPLETE");
+    }
+
+    private static void StartIdleFixtureDescendant(string marker)
+    {
         if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
         var exe = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
         var line = new StringBuilder("\"" + exe +
@@ -142,7 +148,6 @@ internal static class SuspendedLaunchRegression
         try
         {
             File.WriteAllText(marker, native.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            Console.WriteLine("SCAN_COMPLETE");
         }
         finally
         {
@@ -251,19 +256,24 @@ internal static class SuspendedLaunchRegression
         using var cancellation = new CancellationTokenSource();
         using var monitorDeadline = new CancellationTokenSource(TimeSpan.FromSeconds(8));
         Task? monitor = null;
+        Process? descendant = null;
 
         async Task CancelAfterPublicationAsync(Process worker, string resultPath)
         {
             while (new FileInfo(resultPath) is not { Exists: true, Length: 5 })
                 await Task.Delay(40, monitorDeadline.Token);
-            if (worker.HasExited)
-                throw new Exception("Worker exited before the cancellation fixture could cancel.");
+            var pid = int.Parse(File.ReadAllText(resultPath + ".pid"),
+                System.Globalization.CultureInfo.InvariantCulture);
+            descendant = Process.GetProcessById(pid);
+            _ = descendant.Handle;
+            if (worker.HasExited || descendant.HasExited)
+                throw new Exception("Expected both Worker and descendant to be alive before cancellation.");
             cancellation.Cancel();
         }
 
         try
         {
-            await RunSupervisedResultAsync("--native-isolated-result-worker", ["timeout"],
+            await RunSupervisedResultAsync("--native-isolated-result-worker", ["cancel-tree"],
                 TimeSpan.FromSeconds(12), cancellationToken: cancellation.Token,
                 workerStartedTestHook: (worker, resultPath) =>
                     monitor = CancelAfterPublicationAsync(worker, resultPath));
@@ -273,9 +283,21 @@ internal static class SuspendedLaunchRegression
             cancellation.IsCancellationRequested)
         {
             await (monitor ?? throw new Exception("Cancellation monitor was not started."));
+            if (descendant is null || !descendant.HasExited || descendant.ExitCode != 91)
+                throw new Exception("Cancellation did not explicitly terminate the live descendant.");
+        }
+        finally
+        {
+            monitorDeadline.Cancel();
+            try
+            {
+                if (monitor is not null) await monitor;
+            }
+            catch (OperationCanceledException) when (monitorDeadline.IsCancellationRequested) { }
+            finally { descendant?.Dispose(); }
         }
 
-        Console.WriteLine("M3.3 supervisor reaped cancelled worker and rejected its published result");
+        Console.WriteLine("M3.3 supervisor reaped the cancelled worker tree and rejected its published result");
     }
 
     private static async Task<byte> RunSupervisedResultAsync(string command,
@@ -343,13 +365,14 @@ internal static class SuspendedLaunchRegression
     {
         byte[] packet = scenario switch
         {
-            "complete" or "timeout" => [(byte)'M', (byte)'A', (byte)'V', (byte)'1', 1],
+            "complete" or "timeout" or "cancel-tree" => [(byte)'M', (byte)'A', (byte)'V', (byte)'1', 1],
             "truncated" => [(byte)'M', (byte)'A', (byte)'V', (byte)'1'],
             "oversized" => [(byte)'M', (byte)'A', (byte)'V', (byte)'1', 1, 0],
             _ => throw new ArgumentException("Unknown result fixture scenario.", nameof(scenario))
         };
+        if (scenario == "cancel-tree") StartIdleFixtureDescendant(path + ".pid");
         await File.WriteAllBytesAsync(path, packet);
-        if (scenario == "timeout") await Task.Delay(TimeSpan.FromSeconds(30));
+        if (scenario is "timeout" or "cancel-tree") await Task.Delay(TimeSpan.FromSeconds(30));
     }
 
     private static async Task ReapSupervisedWorkerAsync(Process worker, ClamJob job)
@@ -416,6 +439,7 @@ internal static class SuspendedLaunchRegression
         }
         finally
         {
+            File.Delete(marker + ".pid");
             File.Delete(marker + ".error");
             File.Delete(marker);
             directory.Delete();

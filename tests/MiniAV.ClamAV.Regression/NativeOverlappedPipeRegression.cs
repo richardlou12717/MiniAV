@@ -350,10 +350,13 @@ internal static class NativeOverlappedPipeRegression
             catch (AggregateException ex)
             {
                 if (ex.InnerExceptions.Count != 2 ||
-                    ex.InnerExceptions[0].Message != "INJECTED_POST_JOB_CLOSE_FAILURE" ||
-                    ex.InnerExceptions[1] is not IOException join ||
+                    ex.InnerExceptions[0] is not OperationCanceledException ||
+                    ex.InnerExceptions[1] is not AggregateException cleanup ||
+                    cleanup.InnerExceptions.Count != 2 ||
+                    cleanup.InnerExceptions[0].Message != "INJECTED_POST_JOB_CLOSE_FAILURE" ||
+                    cleanup.InnerExceptions[1] is not IOException join ||
                     !join.Message.Contains("deferred", StringComparison.Ordinal))
-                    throw new Exception("Job close and reader join failures not both preserved.", ex);
+                    throw new Exception("Cancellation, Job close and reader join failures were not all preserved.", ex);
             }
             if (observed is null || !observed.WasDeferred || observed.ResourcesDisposed)
                 throw new Exception("Reader resources released despite pending task and Job-close fault.");

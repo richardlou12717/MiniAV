@@ -2,6 +2,11 @@
 
 Date: 2026-10-20. Scope: isolated `WindowsSuspendedLauncher`, `ClamJob`, `ClamProcessRunner`, `ClamAvScanEngine`. **Review only: production runner unchanged, PR #3 Draft.**
 
+## M3.3 Reader-scope double-fault preservation — 2026-11-28 (WINDOWS PENDING)
+- In the isolated launcher, retain the scan operation failure when Job or reader cleanup also fails. Deadline cancellation remains a timeout in the combined error; caller cancellation retains its original exception. Cleanup-only failures continue to surface independently.
+- Extend the existing post-Job-close fault fixture to assert caller cancellation, the injected close diagnostic, and deferred-reader join failure together. This fixture models a fault after close and cannot qualify an actual failed first valid Job-handle close.
+- Existing Windows PASS evidence carries forward for previously tested revisions. The changed fixture needs focused Windows acceptance. Indefinitely stalled kernel I/O remains a P0 release gate, as does unconfirmed descendant exit after an actual first valid Job-handle close failure.
+
 ## Verified acceptance carried forward
 - User-reported Windows PASS: overlapped stdout/stderr launcher smoke, cancellation/timeout/overflow, descendant-retained outputs, double-fault propagation, forced deferred reader join, post-Job-close injected fault, deferred disposal observability, 80-iteration overlapped stress.
 - Stress handle samples after warmup: 20=-1, 40=+4, 60=+9, 80=+8. These are reassuring diagnostics, not proof of leak-freedom.

@@ -1,8 +1,13 @@
 # MiniAV — Project Status / Cross-session Handoff
 
-**Updated:** 2026-10-26  
+**Updated:** 2026-11-28  
 **Active milestone:** M3 — optional ClamAV out-of-process adapter; production native-launch hardening in progress.  
 **State:** M0/M1/M2 merged into stable `main`. M3 remains **unmerged** on `feature/m3-clamav-adapter`, [Draft PR #3](https://github.com/richardlou12717/MiniAV/pull/3) (confirmed open, draft, unmerged on 2026-10-19). **Do not merge without explicit user authorization.**
+
+## M3.3 Reader-scope double-fault preservation — 2026-11-28 (WINDOWS PENDING)
+- In the isolated launcher, retain the scan operation failure when Job or reader cleanup also fails. Deadline cancellation remains a timeout in the combined error; caller cancellation retains its original exception. Cleanup-only failures continue to surface independently.
+- Extend the existing post-Job-close fault fixture to assert caller cancellation, the injected close diagnostic, and deferred-reader join failure together. This fixture models a fault after close and cannot qualify an actual failed first valid Job-handle close.
+- Existing Windows PASS evidence carries forward for previously tested revisions. The changed fixture needs focused Windows acceptance. Indefinitely stalled kernel I/O remains a P0 release gate, as does unconfirmed descendant exit after an actual first valid Job-handle close failure.
 
 ## Future roadmap: M4 user-defined signatures (proposal only; 2026-11-07)
 - User approved documenting **M4 — Custom Signature Engine** as a future MiniAV differentiator, not immediate implementation.

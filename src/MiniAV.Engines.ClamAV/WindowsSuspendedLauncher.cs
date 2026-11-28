@@ -137,6 +137,7 @@ internal static class WindowsSuspendedLauncher
             Task<string>? outTask = null, errTask = null;
             Task? waitTask = null;
             bool operationCompleted = false;
+            Exception? operationFailure = null;
             try
             {
                 outTask = ReadBoundedAsync(outReader, maxCharsPerStream, readStop.Token);
@@ -166,6 +167,14 @@ internal static class WindowsSuspendedLauncher
                 var result = new Result(child.ExitCode, outTask.Result, errTask.Result);
                 operationCompleted = true;
                 return result;
+            }
+            catch (Exception ex)
+            {
+                operationFailure = ex is OperationCanceledException &&
+                    !cancellationToken.IsCancellationRequested && deadline.IsCancellationRequested
+                    ? new TimeoutException("Native child exceeded its execution deadline.", ex)
+                    : ex;
+                throw;
             }
             finally
             {
@@ -257,10 +266,15 @@ internal static class WindowsSuspendedLauncher
                     nativeCleanupFailure = CombineCleanupFailures(nativeCleanupFailure, jobCloseFailure);
                 if (readerJoinFailure is not null)
                     nativeCleanupFailure = CombineCleanupFailures(nativeCleanupFailure, readerJoinFailure);
+                if (nativeCleanupFailure is null && readers.Any(static task => !task.IsCompleted))
+                    nativeCleanupFailure = new IOException("Native pipe reader lifetime could not be confirmed.");
                 if (nativeCleanupFailure is not null)
+                {
+                    if (operationFailure is not null)
+                        throw new AggregateException("Native operation and reader-scope cleanup both failed.",
+                            operationFailure, nativeCleanupFailure);
                     ExceptionDispatchInfo.Capture(nativeCleanupFailure).Throw();
-                if (readers.Any(static task => !task.IsCompleted))
-                    throw new IOException("Native pipe reader lifetime could not be confirmed.");
+                }
                 readersQuiescedTestHook?.Invoke(outTask?.IsCompleted ?? true,
                     errTask?.IsCompleted ?? true);
                 // A process wait task also receives the cancelled token; observe its

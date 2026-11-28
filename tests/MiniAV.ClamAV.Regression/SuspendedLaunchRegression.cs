@@ -238,6 +238,11 @@ internal static class SuspendedLaunchRegression
             ScanStatus.Matched => 1,
             _ => 2
         };
+        if (outcome != 0)
+        {
+            var diagnostic = $"{result.Status}: {result.Message}";
+            await File.WriteAllTextAsync(resultPath + ".error", diagnostic[..Math.Min(256, diagnostic.Length)]);
+        }
         await File.WriteAllBytesAsync(resultPath, [(byte)'M', (byte)'A', (byte)'V', (byte)'1', outcome]);
     }
 
@@ -262,6 +267,13 @@ internal static class SuspendedLaunchRegression
             if (worker.ExitCode != 0)
                 throw new IOException($"Result worker did not exit cleanly ({worker.ExitCode}).");
             result = ReadWorkerResult(resultPath);
+            if (result != 0 && File.Exists(resultPath + ".error"))
+            {
+                using var diagnostic = new StreamReader(resultPath + ".error");
+                var buffer = new char[256];
+                var length = diagnostic.ReadBlock(buffer, 0, buffer.Length);
+                throw new IOException("Supervised worker scan diagnostic: " + new string(buffer, 0, length));
+            }
         }, memoryLimit);
         return result;
     }
@@ -353,6 +365,7 @@ internal static class SuspendedLaunchRegression
         }
         finally
         {
+            File.Delete(marker + ".error");
             File.Delete(marker);
             directory.Delete();
         }

@@ -4,6 +4,12 @@
 **Active milestone:** M3 — optional ClamAV out-of-process adapter; production native-launch hardening in progress.  
 **State:** M0/M1/M2 merged into stable `main`. M3 remains **unmerged** on `feature/m3-clamav-adapter`, [Draft PR #3](https://github.com/richardlou12717/MiniAV/pull/3) (confirmed open, draft, unmerged on 2026-10-19). **Do not merge without explicit user authorization.**
 
+## M3.3 Release decision — 2026-11-28
+- [Windows CI run 816](https://github.com/richardlou12717/MiniAV/actions/runs/46184578972) passed on `33dcc1a`: CLI/WPF builds, existing regressions, and the new required CI step for cancellation with a descendant, bounded result protocol, pending-read Worker reap and deferred reader capacity. Installed-database harmless smoke passed locally on `15d1017`.
+- The supervised Worker is hosted by the regression project. The five-byte result is feasibility evidence, and there is no packaged Worker or CLI/WPF integration to release. PR #3 remains Draft and the shipping Runner uses its existing path.
+- Proposed next release scope for approval: an opt-in Windows preview with a separately packaged Worker and a fail-closed contract. Publish a scan result only after clean Worker exit, observed Job quiescence and successful cleanup. If cleanup cannot be confirmed, return an incomplete scan, surface the diagnostic, and block further launches in the affected supervisor instance. Explicitly document the failure of first valid Job close and truly uninterruptible kernel I/O as platform limits.
+- Before a preview release, verify packaged Worker discovery, bounded structured result and diagnostics, installed ClamAV smoke, CLI and WPF lifecycle behavior, and clean Windows CI for the integrated candidate. Default Runner replacement and merging require separate authorization.
+
 ## M3.3 Cancellation reaps the supervised Worker tree — 2026-11-28 (WINDOWS PASS)
 - Local Windows PASS on `54ab9d5` (exit 0) for the extended `--native-isolated-result-cancellation-test` and the affected `--native-completed-scan-descendant-test`.
 - The extended `--native-isolated-result-cancellation-test` verifies a live Worker and its live harmless descendant after result publication. It checks the descendant's tracked process handle and explicit Job termination exit code after cancellation, as well as zero Job members and rejection of the published packet.

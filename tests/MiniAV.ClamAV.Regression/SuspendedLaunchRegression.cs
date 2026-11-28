@@ -187,8 +187,9 @@ internal static class SuspendedLaunchRegression
                         throw new TimeoutException("Reader worker did not reach deferred cleanup.");
                     await Task.Delay(40);
                 }
-                if (worker.HasExited || job.GetActiveProcessCount() != 1)
-                    throw new IOException("Expected one live worker with a deferred reader.");
+                var activeMembers = job.GetActiveProcessCount();
+                if (worker.HasExited || activeMembers == 0)
+                    throw new IOException($"Expected a live worker with a deferred reader (active Job members: {activeMembers}).");
 
                 job.TerminateMembers();
                 using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));

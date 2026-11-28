@@ -2,7 +2,8 @@
 
 Date: 2026-10-20. Scope: isolated `WindowsSuspendedLauncher`, `ClamJob`, `ClamProcessRunner`, `ClamAvScanEngine`. **Review only: production runner unchanged, PR #3 Draft.**
 
-## M3.3 Verify Job exit before returning a completed scan — 2026-11-28 (WINDOWS PENDING)
+## M3.3 Verify Job exit before returning a completed scan — 2026-11-28 (WINDOWS PASS)
+- Local Windows focused test passed on `961a6a2` (exit 0): `M3.3 completed scan Job accounting and fail-closed check passed`. [Windows CI run 778](https://github.com/richardlou12717/MiniAV/actions/runs/46175236509) also completed successfully for that commit.
 - The isolated launcher now queries Job accounting before releasing the Job handle even after the direct child and output readers complete. If members remain, request termination once and use the existing bounded wait for zero active members. Accounting, termination, wait and close errors prevent a scan result.
 - Focused Windows check: `dotnet run --project .\\tests\\MiniAV.ClamAV.Regression -c Release -- --native-overlapped-launcher-test`. The extended fixture checks that a completed scan reaches accounting and that a simulated accounting failure prevents a result. It does not exercise a live residual member after a successful scan.
 - The existing kernel-I/O lifetime and genuine first valid Job-handle close failure release gates remain open. The production Runner still uses the existing path.

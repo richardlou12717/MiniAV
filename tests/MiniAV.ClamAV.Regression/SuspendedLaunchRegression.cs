@@ -246,23 +246,73 @@ internal static class SuspendedLaunchRegression
         await File.WriteAllBytesAsync(resultPath, [(byte)'M', (byte)'A', (byte)'V', (byte)'1', outcome]);
     }
 
-    private static async Task<byte> RunSupervisedResultAsync(string command,
-        IReadOnlyList<string> arguments, TimeSpan timeout, long memoryLimit = 768L * 1024 * 1024)
+    internal static async Task RunSupervisedResultCancellationAsync()
     {
+        using var cancellation = new CancellationTokenSource();
+        using var monitorDeadline = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+        Task? monitor = null;
+
+        async Task CancelAfterPublicationAsync(Process worker, string resultPath)
+        {
+            while (new FileInfo(resultPath) is not { Exists: true, Length: 5 })
+                await Task.Delay(40, monitorDeadline.Token);
+            if (worker.HasExited)
+                throw new Exception("Worker exited before the cancellation fixture could cancel.");
+            cancellation.Cancel();
+        }
+
+        try
+        {
+            await RunSupervisedResultAsync("--native-isolated-result-worker", ["timeout"],
+                TimeSpan.FromSeconds(12), cancellationToken: cancellation.Token,
+                workerStartedTestHook: (worker, resultPath) =>
+                    monitor = CancelAfterPublicationAsync(worker, resultPath));
+            throw new Exception("A cancelled worker returned a result.");
+        }
+        catch (OperationCanceledException ex) when (ex.CancellationToken == cancellation.Token &&
+            cancellation.IsCancellationRequested)
+        {
+            await (monitor ?? throw new Exception("Cancellation monitor was not started."));
+        }
+
+        Console.WriteLine("M3.3 supervisor reaped cancelled worker and rejected its published result");
+    }
+
+    private static async Task<byte> RunSupervisedResultAsync(string command,
+        IReadOnlyList<string> arguments, TimeSpan timeout, long memoryLimit = 768L * 1024 * 1024,
+        CancellationToken cancellationToken = default, Action<Process, string>? workerStartedTestHook = null)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
         byte result = 0;
         await RunSupervisedWorkerAsync(command, arguments, async (worker, job, resultPath) =>
         {
-            using var deadline = new CancellationTokenSource(timeout);
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            deadline.CancelAfter(timeout);
+            workerStartedTestHook?.Invoke(worker, resultPath);
             try
             {
                 await worker.WaitForExitAsync(deadline.Token);
                 while (job.GetActiveProcessCount() != 0)
                     await Task.Delay(40, deadline.Token);
+                deadline.Token.ThrowIfCancellationRequested();
             }
-            catch (OperationCanceledException) when (deadline.IsCancellationRequested)
+            catch (OperationCanceledException ex) when (deadline.IsCancellationRequested)
             {
-                await ReapSupervisedWorkerAsync(worker, job);
-                throw new TimeoutException("Result worker exceeded its execution deadline.");
+                var callerCancelled = cancellationToken.IsCancellationRequested;
+                Exception operationFailure = callerCancelled
+                    ? new OperationCanceledException("Result worker cancelled by the caller.", ex, cancellationToken)
+                    : new TimeoutException("Result worker exceeded its execution deadline.", ex);
+                try
+                {
+                    if (!worker.HasExited || job.GetActiveProcessCount() != 0)
+                        await ReapSupervisedWorkerAsync(worker, job);
+                }
+                catch (Exception cleanupFailure)
+                {
+                    throw new AggregateException("Worker operation and Job cleanup both failed.",
+                        operationFailure, cleanupFailure);
+                }
+                throw operationFailure;
             }
             if (worker.ExitCode != 0)
                 throw new IOException($"Result worker did not exit cleanly ({worker.ExitCode}).");
@@ -304,12 +354,13 @@ internal static class SuspendedLaunchRegression
 
     private static async Task ReapSupervisedWorkerAsync(Process worker, ClamJob job)
     {
+        var workerWasAlive = !worker.HasExited;
         job.TerminateMembers();
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         await worker.WaitForExitAsync(deadline.Token);
         while (job.GetActiveProcessCount() != 0)
             await Task.Delay(40, deadline.Token);
-        if (worker.ExitCode != 91)
+        if (workerWasAlive && worker.ExitCode != 91)
             throw new IOException($"Expected explicit Job termination (91), got {worker.ExitCode}.");
     }
 

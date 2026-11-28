@@ -20,6 +20,12 @@ if (args.Length > 0 && args[0] == "--native-isolated-real-clam-worker")
     return;
 }
 
+if (args is ["--native-isolated-result-cancellation-test"])
+{
+    await SuspendedLaunchRegression.RunSupervisedResultCancellationAsync();
+    return;
+}
+
 if (args is ["--native-isolated-result-protocol-test"])
 {
     await SuspendedLaunchRegression.RunSupervisedResultProtocolAsync();

@@ -1,3 +1,5 @@
+# Changelog
+
 ## 2026-10-17 — M2 foundation (pending verification)
 - Created feature/m2-scan-foundation from merged main.
 - Added optional ScanRequest.MaxFileBytes preflight size limit and regression tests; CLI defaults unchanged.
@@ -5,32 +7,41 @@
 - M2 retains WPF UI, progress, logs and cancellation as its primary deliverables.
 - Pending Windows validation and GitHub CI; no merge yet.
 
-# 变更记录
+## 2026-10-17 — M1 errors and file-count limit (pending local verification)
 
-## 2026-10-17 — M1 错误与文件数量限制（待本地验证）
-- Core 回归测试增加模拟 IOException 和 UnauthorizedAccessException，以验证报告 Error 和退出码 3。
-- ScanRequest 新增可选 MaxFiles，超过上限将产生错误而不是静默报告扫描完成；CLI 默认行为不变。
-- 尚未完成 Windows 本地验证；字节和时间限制仍在设计范围内。
+- Added simulated `IOException` and `UnauthorizedAccessException` to Core regressions to verify Error reporting and exit code 3.
+- Added optional `ScanRequest.MaxFiles`. Exceeding the limit reports an error instead of silently reporting a complete scan. The CLI default stayed the same.
+- Local Windows verification was pending. Byte and time limits were still in the design scope.
 
-## 2026-10-17 — M1 取消控制（Windows 自动化测试已通过）
-- CLI 捕获 Ctrl+C 并请求取消，返回退出码 130。
-- Core 在报告扫描结果和结束任务前确认取消状态。
-- 新增无需人工按键的 Core 取消回归测试，并接入 PowerShell 回归脚本。
-- 用户已确认 Release 编译、Core cancellation regression tests 和完整 Regression tests 均通过；CLI Ctrl+C 交互尚未单独验证。PR #1 继续保持 draft。
+## 2026-10-17 — M1 cancellation (Windows automation passed)
 
-## 2026-10-17 — M1 回归测试扩展\n- 已增加 LF/CRLF 双格式签名测试及 Windows Junction 防越界遍历测试。\n- 修复回归脚本误将汇总行 Matched=0 识别为 MATCHED 的正则断言缺陷。\n- 用户在 Windows 验证 Release 构建及扩展回归测试均通过（1.7s，Regression tests passed）。\n- GitHub Actions 状态尚待验证；PR #1 尚未合并。\n\n## 2026-10-17 — M1 模块化（PR #1，尚未合并）
-- 建立 `MiniAV.Core` 扫描契约与协调器。
-- 将 SHA-256 检测、演示签名数据库读取拆分到 `MiniAV.Engines.Hash`。
-- 保持 CLI 参数、输出及退出码行为。
-- 加入 Windows GitHub Actions 与 PowerShell 回归测试。
-- 修复 PowerShell 对预期 stderr 的处理。
-- 修复无效 SHA-256 特征库抛出未处理异常的问题。
-- 用户在 Windows 验证 Debug/Release 编译与回归测试通过（`Regression tests passed`）。
-- 后续：完善重解析点/取消/错误场景测试；验证 CI 后再合并。
+- The CLI handles Ctrl+C, requests cancellation, and returns exit code 130.
+- Core checks cancellation before reporting scan results and completing a task.
+- Added a Core cancellation regression that does not require a manual keypress and integrated it into the PowerShell regression script.
+- The user confirmed that the Release build, Core cancellation tests, and full regressions passed. Interactive CLI Ctrl+C had yet to be verified separately. PR #1 remained Draft at this point.
+
+## 2026-10-17 — M1 regression coverage
+
+- Added LF and CRLF signature fixtures and a Windows junction traversal test.
+- Fixed a regression assertion that mistook the `Matched=0` summary for a `MATCHED` result.
+- The user verified the Windows Release build and extended regression suite (1.7 seconds, `Regression tests passed`).
+- GitHub Actions verification was pending and PR #1 remained unmerged at this point.
+
+## 2026-10-17 — M1 modularization (PR #1, unmerged at the time)
+
+- Created scanning contracts and a coordinator in `MiniAV.Core`.
+- Moved SHA-256 detection and demonstration signature loading into `MiniAV.Engines.Hash`.
+- Preserved CLI arguments, output, and exit-code behavior.
+- Added Windows GitHub Actions and PowerShell regressions.
+- Fixed PowerShell handling of expected stderr.
+- Fixed an unhandled exception when loading an invalid SHA-256 signature database.
+- The user verified Debug and Release builds and regressions on Windows (`Regression tests passed`).
+- Follow-up work included more reparse-point, cancellation, and error coverage, followed by CI verification before merging.
 
 ## 2026-10-17 — M0
-- 选定混合检测架构和 .NET 10/C# 技术路线。
-- 建立需求、架构、安全模型、路线图、工程规范及 ADR。
-- 编写只读 SHA-256 CLI 原型、演示签名及无害测试样本。
-- GitHub 私有仓库：richardlou12717/MiniAV。
-- 原型已在用户 Windows 机器上构建并运行；不具备生产级恶意软件检测能力。
+
+- Selected the hybrid detection architecture and C# with .NET 10.
+- Documented requirements, architecture, the security model, roadmap, engineering guidelines, and decisions.
+- Wrote the read-only SHA-256 CLI prototype, demonstration signatures, and harmless fixtures.
+- Used the GitHub repository `richardlou12717/MiniAV`, which was private at the time.
+- The prototype built and ran on the owner's Windows PC. Production malware detection coverage was outside its scope.

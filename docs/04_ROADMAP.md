@@ -1,14 +1,14 @@
-# MiniAV 路线图
+# MiniAV Roadmap
 
-| 里程碑 | 交付物 | 状态 |
+| Milestone | Deliverables | Status |
 |---|---|---|
-| M0 | 项目结构、文档、只读 CLI 原型 | 完成 |
-| M1 | Windows 编译与测试、Core/Engine 模块化、错误与取消处理、基础扫描数量限制 | 完成，PR #1 已合并 |
-| M2 | WPF GUI、扫描进度、日志、取消；补齐扫描资源限制 | 进行中（feature/m2-scan-foundation） |
-| M2.1 | 安全隔离和可逆恢复（仅明确授权） | 待开发 |
-| M3 | 可选 ClamAV 集成、签名更新 | 待开发 |
-| M4 | 并发、增量缓存、性能优化 | 待开发 |
+| M0 | Project structure, documentation, and read-only CLI prototype | Complete |
+| M1 | Windows build and tests, modular Core and engine, errors, cancellation, and basic scan-count limits | Complete, PR #1 merged |
+| M2 | WPF GUI, scan progress, logs, cancellation, and additional scan resource limits | In progress on `feature/m2-scan-foundation` |
+| M2.1 | Safe quarantine and reversible recovery with explicit authorization | Planned |
+| M3 | Optional ClamAV integration and signature updates | Planned |
+| M4 | Concurrency, incremental caching, and performance improvements | Planned |
 
-M2 开发顺序：扫描资源保护与进度契约 → WPF 基础界面 → 日志与取消 → Windows 端到端验证。
+M2 sequence: scan resource safeguards and progress contracts, basic WPF interface, logging and cancellation, then end-to-end Windows verification.
 
-当前 SHA-256 引擎仅使用无害演示签名，不能提供实际杀毒覆盖，也不替代 Windows Defender。
+The SHA-256 engine uses harmless demonstration signatures. Keep Microsoft Defender enabled for endpoint protection.

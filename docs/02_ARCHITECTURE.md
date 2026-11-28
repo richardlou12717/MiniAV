@@ -1,4 +1,4 @@
-# MiniAV 技术架构
+# MiniAV Technical Architecture
 
 ```text
 CLI (M1) / WPF (M2)
@@ -16,11 +16,12 @@ Results / Logs
 QuarantineService (M2, explicit action only)
 ```
 
-计划契约：
-- ScanRequest: targetPath, engines, limits, cancellation
-- EngineResult: findings, error, unavailable, metrics
-- ScanOutcome: totals, findings, errors, skipped, duration, signature version
-- IScanEngine.ScanFileAsync(file, cancellationToken)
-- IQuarantineService: 与引擎隔离，仅明确授权调用
+## Proposed contracts
 
-当前 CLI 为原型，尚未完成模块拆分。外部引擎优先用独立本地进程调用，不隐式关闭 Defender。ClamAV 的许可及引擎更新方式需审查。
+- `ScanRequest`: targetPath, engines, limits, cancellation.
+- `EngineResult`: findings, error, unavailable, metrics.
+- `ScanOutcome`: totals, findings, errors, skipped, duration, signature version.
+- `IScanEngine.ScanFileAsync(file, cancellationToken)`.
+- `IQuarantineService`: separate from scanning engines and invoked only with explicit authorization.
+
+At the initial design stage, the CLI was a prototype and the modules had yet to be separated. External engines should run in separate local processes, with Microsoft Defender left enabled. ClamAV licensing and update mechanisms require review.

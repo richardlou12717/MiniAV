@@ -4,7 +4,8 @@
 **Active milestone:** M3 — optional ClamAV out-of-process adapter; production native-launch hardening in progress.  
 **State:** M0/M1/M2 merged into stable `main`. M3 remains **unmerged** on `feature/m3-clamav-adapter`, [Draft PR #3](https://github.com/richardlou12717/MiniAV/pull/3) (confirmed open, draft, unmerged on 2026-10-19). **Do not merge without explicit user authorization.**
 
-## M3.3 Isolated reader supervisor feasibility — 2026-11-28 (WINDOWS PENDING)
+## M3.3 Isolated reader supervisor feasibility — 2026-11-28 (WINDOWS PASS)
+- Local Windows test passed on `f3974cb` (exit 0): `M3.3 supervisor reaped isolated worker with pending overlapped read`. The first fixture run overconstrained the live Job member count. The revised test requires a live worker and positive Job membership before termination, then zero Job members and the explicit termination exit code.
 - Added opt-in `--native-isolated-reader-supervisor-test`: start a harmless worker suspended, attach its private Job before resuming, and avoid inherited handles and redirected pipes on the supervisor boundary. The worker creates a real pending overlapped read and defers reader cleanup. A readiness marker tells the supervisor when to terminate the Job. Require the worker's explicit termination exit code and zero Job members within a bounded wait.
 - This regression prototype exercises supervised process exit while a real, cancellable pipe read is pending. It does not establish that an OS-level uninterruptible I/O operation allows process teardown or resolve a genuine failure of the first valid Job-handle close. It carries no scan result protocol and requires no production Runner switch.
 - [Windows CI run 786](https://github.com/richardlou12717/MiniAV/actions/runs/46179064321) passed for the previous reader-capacity change.

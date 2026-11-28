@@ -5,6 +5,34 @@ using MiniAV.Engines.ClamAV;
 internal static class NativeBlockedReadRegression
 {
 
+    internal static async Task RunIsolatedReaderWorkerAsync(string marker)
+    {
+        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
+        var pipe = await WindowsOverlappedOutputPipe.CreateAsync()
+            .WaitAsync(TimeSpan.FromSeconds(5));
+        var pending = pipe.Parent.ReadAsync(new byte[128].AsMemory()).AsTask();
+        var owner = new DeferredReaderCleanup(new IDisposable[] { pipe }, pending);
+        try
+        {
+            await owner.JoinOrDeferAsync(TimeSpan.FromMilliseconds(150));
+            throw new IOException("Worker read completed unexpectedly.");
+        }
+        catch (IOException) when (owner.WasDeferred && !pending.IsCompleted) { }
+
+        // Keep the pipe writer open until the supervisor terminates the worker.
+        try
+        {
+            using (File.Create(marker)) { }
+            await pending.WaitAsync(TimeSpan.FromSeconds(20));
+            throw new IOException("Worker read unexpectedly reached EOF.");
+        }
+        finally
+        {
+            pipe.CloseChildWriter();
+            await owner.CleanupCompletion.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+    }
+
     // Real blocked read coupled to DeferredReaderCleanup: the owner must keep
     // the pipe open after a bounded join fails, and release it only after EOF.
     internal static async Task RunDeferredOwnerAsync()

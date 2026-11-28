@@ -150,6 +150,80 @@ internal static class SuspendedLaunchRegression
         }
     }
 
+    internal static async Task RunIsolatedReaderSupervisorAsync()
+    {
+        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
+        var host = Environment.ProcessPath ?? throw new InvalidOperationException("Missing process path.");
+        var args = new List<string>();
+        if (Path.GetFileName(host).Equals("dotnet.exe", StringComparison.OrdinalIgnoreCase))
+            args.Add(typeof(SuspendedLaunchRegression).Assembly.Location);
+
+        var directory = Directory.CreateTempSubdirectory("miniav-reader-supervisor-");
+        var marker = Path.Combine(directory.FullName, "pending");
+        args.Add("--native-isolated-reader-worker");
+        args.Add(marker);
+        try
+        {
+            var start = new StartupInfo { Cb = (uint)Marshal.SizeOf<StartupInfo>() };
+            var line = new StringBuilder(WindowsArgumentEncoding.Build(host, args));
+            // No redirected or inherited pipes between supervisor and worker.
+            if (!CreateProcessW(host, line, IntPtr.Zero, IntPtr.Zero, false,
+                CreateSuspended | CreateNoWindow, IntPtr.Zero, null, ref start, out var native))
+                throw new Win32Exception(Marshal.GetLastWin32Error(), "Could not start reader worker.");
+
+            try
+            {
+                using var worker = Process.GetProcessById(checked((int)native.ProcessId));
+                using var job = ClamJob.Attach(worker, 768L * 1024 * 1024);
+                if (ResumeThread(native.ThreadHandle) != 1)
+                    throw new Win32Exception(Marshal.GetLastWin32Error(), "Could not resume reader worker.");
+
+                var readiness = Stopwatch.StartNew();
+                while (!File.Exists(marker))
+                {
+                    if (worker.HasExited)
+                        throw new IOException($"Reader worker exited before reaching deferred cleanup ({worker.ExitCode}).");
+                    if (readiness.Elapsed >= TimeSpan.FromSeconds(10))
+                        throw new TimeoutException("Reader worker did not reach deferred cleanup.");
+                    await Task.Delay(40);
+                }
+                if (worker.HasExited || job.GetActiveProcessCount() != 1)
+                    throw new IOException("Expected one live worker with a deferred reader.");
+
+                job.TerminateMembers();
+                using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                await worker.WaitForExitAsync(deadline.Token);
+                while (job.GetActiveProcessCount() != 0)
+                    await Task.Delay(40, deadline.Token);
+                if (worker.ExitCode != 91)
+                    throw new IOException($"Expected explicit Job termination (91), got {worker.ExitCode}.");
+            }
+            finally
+            {
+                try
+                {
+                    if (WaitForSingleObject(native.ProcessHandle, 0) != 0)
+                    {
+                        TerminateProcess(native.ProcessHandle, 90);
+                        if (WaitForSingleObject(native.ProcessHandle, 5000) != 0)
+                            throw new IOException("Could not confirm reader worker exit.");
+                    }
+                }
+                finally
+                {
+                    CloseHandle(native.ThreadHandle);
+                    CloseHandle(native.ProcessHandle);
+                }
+            }
+            Console.WriteLine("M3.3 supervisor reaped isolated worker with pending overlapped read");
+        }
+        finally
+        {
+            File.Delete(marker);
+            directory.Delete();
+        }
+    }
+
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct StartupInfo
     {

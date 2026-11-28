@@ -3,6 +3,18 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using MiniAV.Engines.ClamAV;
 
+if (args is ["--native-isolated-reader-supervisor-test"])
+{
+    await SuspendedLaunchRegression.RunIsolatedReaderSupervisorAsync();
+    return;
+}
+
+if (args is ["--native-isolated-reader-worker", var isolatedReaderMarker])
+{
+    await NativeBlockedReadRegression.RunIsolatedReaderWorkerAsync(isolatedReaderMarker);
+    return;
+}
+
 if (args is ["--native-completed-scan-descendant-test"])
 {
     await SuspendedLaunchRegression.RunCompletedScanWithDescendantAsync();

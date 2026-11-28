@@ -2,6 +2,11 @@
 
 Date: 2026-10-20. Scope: isolated `WindowsSuspendedLauncher`, `ClamJob`, `ClamProcessRunner`, `ClamAvScanEngine`. **Review only: production runner unchanged, PR #3 Draft.**
 
+## M3.3 Isolated reader supervisor feasibility — 2026-11-28 (WINDOWS PENDING)
+- Added opt-in `--native-isolated-reader-supervisor-test`: start a harmless worker suspended, attach its private Job before resuming, and avoid inherited handles and redirected pipes on the supervisor boundary. The worker creates a real pending overlapped read and defers reader cleanup. A readiness marker tells the supervisor when to terminate the Job. Require the worker's explicit termination exit code and zero Job members within a bounded wait.
+- This regression prototype exercises supervised process exit while a real, cancellable pipe read is pending. It does not establish that an OS-level uninterruptible I/O operation allows process teardown or resolve a genuine failure of the first valid Job-handle close. It carries no scan result protocol and requires no production Runner switch.
+- [Windows CI run 786](https://github.com/richardlou12717/MiniAV/actions/runs/46179064321) passed for the previous reader-capacity change.
+
 ## M3.3 Bound deferred overlapped reader ownership — 2026-11-28 (WINDOWS PASS)
 - Local Windows focused test passed on `8b776aa` (exit 0): `M3.3 native reader capacity retained and restored after deferred cleanup`.
 - The isolated launcher reserves one of eight process-wide slots before creating overlapped pipes. If all slots are occupied it returns an I/O error before launch. A slot follows its reader owner and becomes available after terminal readers and resource disposal, including deferred disposal. This imposes a prototype concurrency ceiling of eight active or deferred owners.

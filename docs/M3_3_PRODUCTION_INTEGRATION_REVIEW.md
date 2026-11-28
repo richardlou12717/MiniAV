@@ -2,9 +2,10 @@
 
 Date: 2026-10-20. Scope: isolated `WindowsSuspendedLauncher`, `ClamJob`, `ClamProcessRunner`, `ClamAvScanEngine`. **Review only: production runner unchanged, PR #3 Draft.**
 
-## M3.3 Supervised real ClamAV harmless-file smoke — 2026-11-28 (WINDOWS PASS WITH FIXTURE DATABASE)
+## M3.3 Supervised real ClamAV harmless-file smoke — 2026-11-28 (WINDOWS PASS WITH INSTALLED DATABASE)
+- After user approval, FreshClam updated the installed daily database from 28157 to 28194; main 63 and bytecode 339 were already current. The focused `--native-supervised-real-clam-test` then passed locally on `15d1017` using the installed database (exit 0, `NoMatch` for the harmless fixture).
 - Local Windows PASS on `15d1017` for the real supervised ClamAV harmless scan using a disposable database containing a single benign test signature, and for the affected packet protocol test. Both exited 0. [Windows CI run 804](https://github.com/richardlou12717/MiniAV/actions/runs/46181189368) also passed.
-- The installed database did not pass MiniAV acceptance. A read-only direct ClamAV invocation exited 0 but wrote `The virus database is older than 7 days!` to stderr. MiniAV correctly transported an incomplete scan as an error. The installed database was not updated; the fixture pass does not establish acceptance with refreshed installed signatures.
+- Before the update, the installed database did not pass MiniAV acceptance. A read-only direct ClamAV invocation exited 0 but wrote `The virus database is older than 7 days!` to stderr. MiniAV correctly transported an incomplete scan as an error. The temporary test database was used separately to isolate that diagnostic.
 - The opt-in `--native-supervised-real-clam-test` runs a harmless temporary file through the existing scan engine and isolated native runner in a separately supervised Worker, then checks the versioned result for `NoMatch`. The supervisor owns the sample and waits for a clean Worker exit and an empty Job before reading the result.
 - This is a regression fixture outside the production path. It tests a single harmless scan, not malware detection or signatures' freshness. The outstanding kernel I/O and real first Job-close gates remain open.
 - [Windows CI run 798](https://github.com/richardlou12717/MiniAV/actions/runs/46180510507) passed for the previous protocol implementation.

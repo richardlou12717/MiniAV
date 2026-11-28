@@ -1,0 +1,130 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace MiniAV.Engines.Hash;
+
+public sealed record CustomSignatureRule(
+    string Id, string Sha256, string Name, string? Description, string? Source,
+    [property: JsonRequired] bool Enabled, DateTimeOffset CreatedUtc, DateTimeOffset UpdatedUtc);
+
+public static class CustomSignatureStore
+{
+    private const int FormatVersion = 1;
+    private const int MaxRules = 1000;
+    private const int MaxBytes = 1024 * 1024;
+    internal const string MatchCategory = "Custom Signature Match";
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        WriteIndented = true,
+        MaxDepth = 8,
+        AllowDuplicateProperties = false,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow
+    };
+
+    private sealed record Database(int FormatVersion, List<CustomSignatureRule> Rules);
+    internal sealed record Snapshot(string Version, IReadOnlyList<CustomSignatureRule> Rules);
+
+    public static IReadOnlyList<CustomSignatureRule> List(string path) => Read(path).Rules;
+
+    public static void Add(string path, string id, string sha256, string name,
+        string? description = null, string? source = null)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var rule = new CustomSignatureRule(id, sha256, name,
+            description, source, true, now, now);
+        ValidateRule(rule);
+        Edit(path, create: true, rules => rules.Add(rule with { Sha256 = rule.Sha256.ToUpperInvariant() }));
+    }
+
+    public static void SetEnabled(string path, string id, bool enabled)
+    {
+        Edit(path, create: false, rules =>
+        {
+            var index = rules.FindIndex(rule => StringComparer.OrdinalIgnoreCase.Equals(rule.Id, id));
+            if (index < 0) throw new InvalidDataException($"Custom signature ID '{id}' was not found.");
+            var rule = rules[index];
+            if (rule.Enabled != enabled)
+            {
+                var now = DateTimeOffset.UtcNow;
+                rules[index] = rule with { Enabled = enabled, UpdatedUtc = now > rule.UpdatedUtc ? now : rule.UpdatedUtc };
+            }
+        });
+    }
+
+    private static void Edit(string path, bool create, Action<List<CustomSignatureRule>> edit)
+    {
+        path = Path.GetFullPath(path);
+        // The sidecar lock coordinates writes without locking readers to the old snapshot.
+        using var writer = new FileStream(path + ".lock", FileMode.OpenOrCreate,
+            FileAccess.Write, FileShare.None);
+        List<CustomSignatureRule> rules;
+        try { rules = Read(path).Rules.ToList(); }
+        catch (FileNotFoundException) when (create) { rules = []; }
+        edit(rules);
+        ValidateRules(rules);
+
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(new Database(FormatVersion, rules), JsonOptions);
+        if (bytes.Length > MaxBytes)
+            throw new InvalidDataException("The custom signature database exceeds 1 MiB.");
+        var temporary = Path.Combine(Path.GetDirectoryName(path)!, $".miniav-{Guid.NewGuid():N}.tmp");
+        try
+        {
+            using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                output.Write(bytes);
+                output.Flush(flushToDisk: true);
+            }
+            File.Move(temporary, path, overwrite: true);
+        }
+        finally { File.Delete(temporary); }
+    }
+
+    internal static Snapshot Read(string path)
+    {
+        using var input = new FileStream(path, FileMode.Open,
+            FileAccess.Read, FileShare.Read | FileShare.Delete);
+        var bytes = new byte[MaxBytes + 1];
+        var count = input.ReadAtLeast(bytes, bytes.Length, false);
+        if (count > MaxBytes)
+            throw new InvalidDataException("The custom signature database exceeds 1 MiB.");
+        var content = bytes.AsSpan(0, count);
+        var database = JsonSerializer.Deserialize<Database>(content, JsonOptions);
+        if (database is null || database.FormatVersion != FormatVersion || database.Rules is null)
+            throw new InvalidDataException("Unsupported or missing custom signature database format.");
+        ValidateRules(database.Rules);
+        var revision = Convert.ToHexString(SHA256.HashData(content))[..12];
+        return new Snapshot($"Custom SHA-256 v{FormatVersion} ({revision})", database.Rules.AsReadOnly());
+    }
+
+    private static void ValidateRules(List<CustomSignatureRule> rules)
+    {
+        if (rules.Count > MaxRules)
+            throw new InvalidDataException("A custom signature database supports at most 1000 rules.");
+
+        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var hashes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var rule in rules)
+        {
+            ValidateRule(rule);
+            if (!ids.Add(rule.Id)) throw new InvalidDataException($"Duplicate custom signature ID '{rule.Id}'.");
+            if (!hashes.Add(rule.Sha256)) throw new InvalidDataException("Duplicate custom SHA-256 digest.");
+        }
+    }
+
+    private static void ValidateRule(CustomSignatureRule? rule)
+    {
+        if (rule is null || string.IsNullOrEmpty(rule.Id) || rule.Id.Length > 64 ||
+            !rule.Id.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_'))
+            throw new InvalidDataException("Rule IDs need 1–64 ASCII letters, digits, periods, hyphens or underscores.");
+        if (rule.Sha256 is null || rule.Sha256.Length != 64 || !rule.Sha256.All(Uri.IsHexDigit))
+            throw new InvalidDataException("A custom SHA-256 digest needs exactly 64 hexadecimal characters.");
+        if (string.IsNullOrWhiteSpace(rule.Name) || rule.Name.Length > 128 || rule.Name.Any(char.IsControl) ||
+            rule.Description is { Length: > 512 } || rule.Description?.Any(char.IsControl) == true ||
+            rule.Source is { Length: > 256 } || rule.Source?.Any(char.IsControl) == true)
+            throw new InvalidDataException("Invalid custom signature name, description or source.");
+        if (rule.CreatedUtc == default || rule.UpdatedUtc < rule.CreatedUtc)
+            throw new InvalidDataException("Invalid custom signature timestamps.");
+    }
+}

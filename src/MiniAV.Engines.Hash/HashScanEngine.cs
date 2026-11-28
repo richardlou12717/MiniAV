@@ -33,6 +33,21 @@ public sealed class HashScanEngine : IScanEngine
         return new(db.Version, signatures);
     }
 
+    public static HashScanEngine LoadCustom(string databaseFile)
+    {
+        var snapshot = CustomSignatureStore.Read(databaseFile);
+        var signatures = new Dictionary<string, DemoSignature>(StringComparer.OrdinalIgnoreCase);
+        foreach (var rule in snapshot.Rules)
+        {
+            if (rule.Enabled)
+                signatures.Add(rule.Sha256, new DemoSignature
+                {
+                    Id = rule.Id, Category = CustomSignatureStore.MatchCategory
+                });
+        }
+        return new(snapshot.Version, signatures);
+    }
+
     public async ValueTask<ScanResult> ScanFileAsync(string file, long? maxFileBytes = null, CancellationToken cancellationToken = default)
     {
         try

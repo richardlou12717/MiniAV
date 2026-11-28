@@ -11,11 +11,9 @@ try {
     New-Item -ItemType Directory -Path $temp | Out-Null
     try {
         # Start-Process separates stderr from PowerShell's terminating-error pipeline.
-        # Nonzero exit codes are expected for matches (1) and bad input (2).
-        function Invoke-Scan {
+        function Invoke-CheckedCli {
             param(
-                [string]$Target,
-                [string]$Database,
+                [string[]]$CliArguments,
                 [int]$ExpectedExitCode,
                 [string]$ExpectedText,
                 [string]$ForbiddenText = ''
@@ -24,15 +22,26 @@ try {
             $stderr = Join-Path $temp 'stderr.txt'
             $arguments = @(
                 'run', '--no-build', '--configuration', 'Release',
-                '--project', '.\src\MiniAV.Cli',
-                '--', '--path', ('"' + $Target + '"'),
-                '--db', ('"' + $Database + '"')
-            )
+                '--project', '.\src\MiniAV.Cli', '--'
+            ) + $CliArguments
             $process = Start-Process -FilePath 'dotnet' -ArgumentList $arguments -Wait -PassThru -NoNewWindow -RedirectStandardOutput $stdout -RedirectStandardError $stderr
             $output = (Get-Content $stdout -Raw -ErrorAction SilentlyContinue) + (Get-Content $stderr -Raw -ErrorAction SilentlyContinue)
             if ($process.ExitCode -ne $ExpectedExitCode -or $output -notmatch $ExpectedText -or ($ForbiddenText -and $output -match $ForbiddenText)) {
-                throw "Scan failed: expected exit $ExpectedExitCode and '$ExpectedText'; actual exit $($process.ExitCode): $output"
+                throw "CLI failed: expected exit $ExpectedExitCode and '$ExpectedText'; actual exit $($process.ExitCode): $output"
             }
+        }
+
+        function Invoke-Scan {
+            param(
+                [string]$Target,
+                [string]$Database,
+                [int]$ExpectedExitCode,
+                [string]$ExpectedText,
+                [string]$ForbiddenText = '',
+                [string]$DatabaseFlag = '--db'
+            )
+            $arguments = @('--path', ('"' + $Target + '"'), $DatabaseFlag, ('"' + $Database + '"'))
+            Invoke-CheckedCli $arguments $ExpectedExitCode $ExpectedText $ForbiddenText
         }
 
         $db = Join-Path $root 'signatures\demo-hashes.json'
@@ -52,6 +61,25 @@ try {
         [System.IO.File]::WriteAllBytes($crlfFile, [System.Text.Encoding]::ASCII.GetBytes($fixtureText + "`r`n"))
         Invoke-Scan -Target $lfFile -Database $db -ExpectedExitCode 1 -ExpectedText 'MATCHED \[DEMO-0001: DemoOnly\]'
         Invoke-Scan -Target $crlfFile -Database $db -ExpectedExitCode 1 -ExpectedText 'MATCHED \[DEMO-0001-WIN: DemoOnly\]'
+
+        $custom = Join-Path $temp 'custom signatures.json'
+        $customArgument = '"' + $custom + '"'
+        $ruleDigest = (Get-FileHash -LiteralPath $ordinary -Algorithm SHA256).Hash.ToLowerInvariant()
+        Invoke-CheckedCli @('--custom-add', $customArgument, 'User-1', $ruleDigest, '"Personal fixture"', '"Harmless sample"', '"Local source"') 0 'Added custom SHA-256 rule User-1'
+        Invoke-CheckedCli @('--custom-list', $customArgument) 0 '(?s)User-1 \[enabled\].*Personal fixture.*Harmless sample.*Local source'
+        Invoke-CheckedCli @('--custom-add', $customArgument, 'Other', $ruleDigest, 'Duplicate') 2 'Duplicate custom SHA-256 digest'
+        $otherDigest = (Get-FileHash -LiteralPath $lfFile -Algorithm SHA256).Hash
+        Invoke-CheckedCli @('--custom-add', $customArgument, 'user-1', $otherDigest, 'Duplicate') 2 'Duplicate custom signature ID'
+        Invoke-CheckedCli @('--custom-add', $customArgument, 'Invalid', 'xyz', 'Invalid') 2 'exactly 64 hexadecimal'
+        Invoke-Scan $ordinary $custom 1 'MATCHED \[User-1: Custom Signature Match\]' -DatabaseFlag '--custom-db'
+        Invoke-Scan $lfFile $custom 0 'NO_MATCH' -DatabaseFlag '--custom-db'
+        Invoke-CheckedCli @('--custom-disable', $customArgument, 'user-1') 0 'Disabled custom SHA-256 rule'
+        Invoke-CheckedCli @('--custom-list', $customArgument) 0 'User-1 \[disabled\]'
+        Invoke-Scan $ordinary $custom 0 'NO_MATCH' -DatabaseFlag '--custom-db'
+        Invoke-CheckedCli @('--custom-enable', $customArgument, 'User-1') 0 'Enabled custom SHA-256 rule'
+        Invoke-Scan $ordinary $custom 1 'MATCHED \[User-1: Custom Signature Match\]' -DatabaseFlag '--custom-db'
+        if ((Get-FileHash -LiteralPath $ordinary -Algorithm SHA256).Hash -ne $ruleDigest) { throw 'Scan modified the fixture.' }
+        Write-Host 'M4.1 custom SHA-256 CLI regression passed'
 
         # A junction must be reported as SKIPPED, never traversed to outside content.
         $outside = Join-Path $temp 'outside'

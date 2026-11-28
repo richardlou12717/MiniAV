@@ -2,9 +2,21 @@ using System.Text.Json;
 using MiniAV.Core;
 using MiniAV.Engines.Hash;
 
-if (args.Length != 4 || args[0] != "--path" || args[2] != "--db")
+const string usage = """
+    Usage:
+      MiniAV.Cli --path <file-or-dir> --db <demo-signatures.json>
+      MiniAV.Cli --path <file-or-dir> --custom-db <custom-signatures.json>
+      MiniAV.Cli --custom-add <database> <id> <sha256> <name> [description] [source]
+      MiniAV.Cli --custom-list <database>
+      MiniAV.Cli --custom-enable|--custom-disable <database> <id>
+    """;
+
+if (args.Length > 0 && args[0] is "--custom-add" or "--custom-list" or "--custom-enable" or "--custom-disable")
+    return RunCustomCommand(args, usage);
+
+if (args.Length != 4 || args[0] != "--path" || args[2] is not ("--db" or "--custom-db"))
 {
-    Console.Error.WriteLine("Usage: MiniAV.Cli --path <file-or-dir> --db <demo-signatures.json>");
+    Console.Error.WriteLine(usage);
     return 2;
 }
 
@@ -29,7 +41,7 @@ if (!File.Exists(target) && !Directory.Exists(target))
 HashScanEngine engine;
 try
 {
-    engine = HashScanEngine.Load(databaseFile);
+    engine = args[2] == "--custom-db" ? HashScanEngine.LoadCustom(databaseFile) : HashScanEngine.Load(databaseFile);
 }
 catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or JsonException or NotSupportedException)
 {
@@ -77,4 +89,41 @@ catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
 finally
 {
     Console.CancelKeyPress -= cancelHandler;
+}
+
+static int RunCustomCommand(string[] args, string usage)
+{
+    try
+    {
+        switch (args[0])
+        {
+            case "--custom-add" when args.Length is >= 5 and <= 7:
+                CustomSignatureStore.Add(args[1], args[2], args[3], args[4],
+                    args.Length >= 6 ? args[5] : null, args.Length == 7 ? args[6] : null);
+                Console.WriteLine($"Added custom SHA-256 rule {args[2]}.");
+                return 0;
+            case "--custom-list" when args.Length == 2:
+                foreach (var rule in CustomSignatureStore.List(args[1]))
+                {
+                    Console.WriteLine($"{rule.Id} [{(rule.Enabled ? "enabled" : "disabled")}] {rule.Sha256} {rule.Name}");
+                    if (!string.IsNullOrEmpty(rule.Description)) Console.WriteLine($"  Description: {rule.Description}");
+                    if (!string.IsNullOrEmpty(rule.Source)) Console.WriteLine($"  Source: {rule.Source}");
+                }
+                return 0;
+            case "--custom-enable" or "--custom-disable" when args.Length == 3:
+                var enable = args[0] == "--custom-enable";
+                CustomSignatureStore.SetEnabled(args[1], args[2], enable);
+                Console.WriteLine($"{(enable ? "Enabled" : "Disabled")} custom SHA-256 rule {args[2]}.");
+                return 0;
+            default:
+                Console.Error.WriteLine(usage);
+                return 2;
+        }
+    }
+    catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
+        or JsonException or NotSupportedException or ArgumentException)
+    {
+        Console.Error.WriteLine($"Custom signature database error: {ex.Message}");
+        return 2;
+    }
 }

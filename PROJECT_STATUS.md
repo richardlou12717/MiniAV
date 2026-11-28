@@ -1,11 +1,15 @@
 # MiniAV — Project Status / Cross-session Handoff
 
-Last updated: 2026-10-17
-Status: **M0, M1, M2 complete and merged; M3 not started.**
+Last updated: 2026-11-28
+Status: **M0–M2 stable; M4.1 in development on a separate branch.**
+
+## M4.1 CLI first slice — 2026-11-28
+- Add and list user-managed SHA-256 rules, toggle enabled state, and scan against a separate custom database. Hits report the enabled rule ID as a Custom Signature Match. The demo engine entry point keeps its existing behavior.
+- Windows acceptance pending. Structured import/export, metadata editing/deletion and WPF management are follow-up M4.1 work. Hex patterns and YARA remain later proposals.
 
 ## Source of truth and branches
 - Private GitHub repository: https://github.com/richardlou12717/MiniAV
-- Stable branch: `main`. Current development milestone: M3 planning only.
+- Stable branch: `main`. M4.1 development branch: `feature/m4-custom-sha256`. M3 remains separately available as an opt-in preview.
 - M1: PR #1 merged on 2026-10-17 (`d9efa61bcb9de3d7c7889a9fb53157a5da083990`).
 - M2: PR #2 merged on 2026-10-17 (`64e366996d19e4d2e02bd3540326c883b57f35e5`).
 - M2 feature branch `feature/m2-scan-foundation` is historical; do not develop M3 on it.

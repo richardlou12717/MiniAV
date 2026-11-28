@@ -2,7 +2,8 @@
 
 Date: 2026-10-20. Scope: isolated `WindowsSuspendedLauncher`, `ClamJob`, `ClamProcessRunner`, `ClamAvScanEngine`. **Review only: production runner unchanged, PR #3 Draft.**
 
-## M3.3 Caller cancellation of supervised Worker — 2026-11-28 (WINDOWS PENDING)
+## M3.3 Caller cancellation of supervised Worker — 2026-11-28 (WINDOWS PASS)
+- Local Windows PASS on `4acbd53` for `--native-isolated-result-cancellation-test` and the affected `--native-isolated-result-protocol-test` (exit 0).
 - The isolated supervisor honors caller cancellation separately from its deadline. Both paths discard pending results and confirm bounded Job cleanup. If cleanup also fails, the operation and cleanup failures are reported together.
 - The opt-in `--native-isolated-result-cancellation-test` requests cancellation after the Worker publishes a complete packet while still alive. It requires the original cancellation token, confirmed explicit Worker termination, and no scan result.
 - This changes only the regression prototype. The production Runner and the open release gates are unaffected.

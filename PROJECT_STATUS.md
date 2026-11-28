@@ -4,7 +4,8 @@
 **Active milestone:** M3 — optional ClamAV out-of-process adapter; production native-launch hardening in progress.  
 **State:** M0/M1/M2 merged into stable `main`. M3 remains **unmerged** on `feature/m3-clamav-adapter`, [Draft PR #3](https://github.com/richardlou12717/MiniAV/pull/3) (confirmed open, draft, unmerged on 2026-10-19). **Do not merge without explicit user authorization.**
 
-## M3.3 Caller cancellation of supervised Worker — 2026-11-28 (WINDOWS PENDING)
+## M3.3 Caller cancellation of supervised Worker — 2026-11-28 (WINDOWS PASS)
+- Local Windows PASS on `4acbd53` for `--native-isolated-result-cancellation-test` and the affected `--native-isolated-result-protocol-test` (exit 0).
 - The isolated supervisor honors caller cancellation separately from its deadline. Both paths discard pending results and confirm bounded Job cleanup. If cleanup also fails, the operation and cleanup failures are reported together.
 - The opt-in `--native-isolated-result-cancellation-test` requests cancellation after the Worker publishes a complete packet while still alive. It requires the original cancellation token, confirmed explicit Worker termination, and no scan result.
 - This changes only the regression prototype. The production Runner and the open release gates are unaffected.

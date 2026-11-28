@@ -4,7 +4,8 @@
 **Active milestone:** M3 — optional ClamAV out-of-process adapter; production native-launch hardening in progress.  
 **State:** M0/M1/M2 merged into stable `main`. M3 remains **unmerged** on `feature/m3-clamav-adapter`, [Draft PR #3](https://github.com/richardlou12717/MiniAV/pull/3) (confirmed open, draft, unmerged on 2026-10-19). **Do not merge without explicit user authorization.**
 
-## M3.3 Completed scan with live Job descendant — 2026-11-28 (WINDOWS PENDING)
+## M3.3 Completed scan with live Job descendant — 2026-11-28 (WINDOWS PASS)
+- Local Windows test passed on `d6e28fa` (exit 0): `M3.3 completed scan live descendant terminated before returning the result`.
 - Added the isolated `--native-completed-scan-descendant-test`. Its harmless worker inherits no output handles. The test checks that the worker is live at the first Job accounting query, that explicit Job termination reaps it with the expected exit code, and that the scanner's output and exit code still reach the caller.
 - This targets the residual-member branch left untested by the completed-scan accounting fixture. The first valid Job-close failure and indefinitely stalled kernel I/O remain open release gates.
 

@@ -2,7 +2,8 @@
 
 Date: 2026-10-20. Scope: isolated `WindowsSuspendedLauncher`, `ClamJob`, `ClamProcessRunner`, `ClamAvScanEngine`. **Review only: production runner unchanged, PR #3 Draft.**
 
-## M3.3 Completed scan with live Job descendant — 2026-11-28 (WINDOWS PENDING)
+## M3.3 Completed scan with live Job descendant — 2026-11-28 (WINDOWS PASS)
+- Local Windows test passed on `d6e28fa` (exit 0): `M3.3 completed scan live descendant terminated before returning the result`.
 - Added the isolated `--native-completed-scan-descendant-test`. Its harmless worker inherits no output handles. The test checks that the worker is live at the first Job accounting query, that explicit Job termination reaps it with the expected exit code, and that the scanner's output and exit code still reach the caller.
 - This targets the residual-member branch left untested by the completed-scan accounting fixture. The first valid Job-close failure and indefinitely stalled kernel I/O remain open release gates.
 

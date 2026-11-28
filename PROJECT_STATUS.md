@@ -4,6 +4,10 @@
 **Active milestone:** M3 — optional ClamAV out-of-process adapter; production native-launch hardening in progress.  
 **State:** M0/M1/M2 merged into stable `main`. M3 remains **unmerged** on `feature/m3-clamav-adapter`, [Draft PR #3](https://github.com/richardlou12717/MiniAV/pull/3) (confirmed open, draft, unmerged on 2026-10-19). **Do not merge without explicit user authorization.**
 
+## M3.3 Bounded isolated Worker result protocol — 2026-11-28 (WINDOWS PENDING)
+- The opt-in supervisor fixture now reads a versioned, five-byte result file only after the Worker and its Job exit cleanly. It reads at most six bytes to detect oversized input and rejects truncated, invalid or oversized packets. The Worker deadline is five seconds, followed by the existing bounded Job reap on timeout.
+- The focused `--native-isolated-result-protocol-test` checks a complete result, truncated and oversized packets, and a timed-out Worker that attempts to publish a complete packet before exit. This is a fixed-size local-file protocol prototype with synthetic outcomes. Production and real ClamAV behavior are outside this acceptance.
+
 ## M3.3 Isolated reader supervisor feasibility — 2026-11-28 (WINDOWS PASS)
 - Local Windows test passed on `f3974cb` (exit 0): `M3.3 supervisor reaped isolated worker with pending overlapped read`. The first fixture run overconstrained the live Job member count. The revised test requires a live worker and positive Job membership before termination, then zero Job members and the explicit termination exit code.
 - Added opt-in `--native-isolated-reader-supervisor-test`: start a harmless worker suspended, attach its private Job before resuming, and avoid inherited handles and redirected pipes on the supervisor boundary. The worker creates a real pending overlapped read and defers reader cleanup. A readiness marker tells the supervisor when to terminate the Job. Require the worker's explicit termination exit code and zero Job members within a bounded wait.

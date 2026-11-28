@@ -3,6 +3,18 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using MiniAV.Engines.ClamAV;
 
+if (args is ["--native-isolated-result-protocol-test"])
+{
+    await SuspendedLaunchRegression.RunSupervisedResultProtocolAsync();
+    return;
+}
+
+if (args is ["--native-isolated-result-worker", var resultPath, var resultScenario])
+{
+    await SuspendedLaunchRegression.WriteSupervisedResultFixtureAsync(resultPath, resultScenario);
+    return;
+}
+
 if (args is ["--native-isolated-reader-supervisor-test"])
 {
     await SuspendedLaunchRegression.RunIsolatedReaderSupervisorAsync();

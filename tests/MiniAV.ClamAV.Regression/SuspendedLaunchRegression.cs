@@ -152,6 +152,111 @@ internal static class SuspendedLaunchRegression
 
     internal static async Task RunIsolatedReaderSupervisorAsync()
     {
+        await RunSupervisedWorkerAsync("--native-isolated-reader-worker", null, async (worker, job, marker) =>
+        {
+            var readiness = Stopwatch.StartNew();
+            while (!File.Exists(marker))
+            {
+                if (worker.HasExited)
+                    throw new IOException($"Reader worker exited before reaching deferred cleanup ({worker.ExitCode}).");
+                if (readiness.Elapsed >= TimeSpan.FromSeconds(10))
+                    throw new TimeoutException("Reader worker did not reach deferred cleanup.");
+                await Task.Delay(40);
+            }
+            var activeMembers = job.GetActiveProcessCount();
+            if (worker.HasExited || activeMembers == 0)
+                throw new IOException($"Expected a live worker with a deferred reader (active Job members: {activeMembers}).");
+            await ReapSupervisedWorkerAsync(worker, job);
+        });
+        Console.WriteLine("M3.3 supervisor reaped isolated worker with pending overlapped read");
+    }
+
+    internal static async Task RunSupervisedResultProtocolAsync()
+    {
+        async Task<byte> RunCaseAsync(string scenario)
+        {
+            byte result = 0;
+            await RunSupervisedWorkerAsync("--native-isolated-result-worker", scenario,
+                async (worker, job, resultPath) =>
+                {
+                    using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                    try
+                    {
+                        await worker.WaitForExitAsync(deadline.Token);
+                        while (job.GetActiveProcessCount() != 0)
+                            await Task.Delay(40, deadline.Token);
+                    }
+                    catch (OperationCanceledException) when (deadline.IsCancellationRequested)
+                    {
+                        await ReapSupervisedWorkerAsync(worker, job);
+                        throw new TimeoutException("Result worker exceeded its execution deadline.");
+                    }
+                    if (worker.ExitCode != 0)
+                        throw new IOException("Result worker did not exit cleanly.");
+                    result = ReadWorkerResult(resultPath);
+                });
+            return result;
+        }
+
+        if (await RunCaseAsync("complete") != 1)
+            throw new Exception("Complete worker result did not round-trip.");
+        foreach (var scenario in new[] { "truncated", "oversized" })
+        {
+            try
+            {
+                await RunCaseAsync(scenario);
+                throw new Exception($"The {scenario} worker result unexpectedly passed.");
+            }
+            catch (InvalidDataException) { }
+        }
+        try
+        {
+            await RunCaseAsync("timeout");
+            throw new Exception("A timed-out worker returned a result.");
+        }
+        catch (TimeoutException ex) when (ex.Message == "Result worker exceeded its execution deadline.") { }
+
+        Console.WriteLine("M3.3 isolated worker result bounds and timeout checks passed");
+    }
+
+    private static byte ReadWorkerResult(string path)
+    {
+        using var stream = File.OpenRead(path);
+        // Four version bytes, one outcome, and at most one byte to detect excess.
+        Span<byte> packet = stackalloc byte[6];
+        if (stream.ReadAtLeast(packet, packet.Length, throwIfEndOfStream: false) != 5 ||
+            !packet[..4].SequenceEqual("MAV1"u8) || packet[4] > 2)
+            throw new InvalidDataException("Invalid isolated worker result packet.");
+        return packet[4];
+    }
+
+    internal static async Task WriteSupervisedResultFixtureAsync(string path, string scenario)
+    {
+        byte[] packet = scenario switch
+        {
+            "complete" or "timeout" => [(byte)'M', (byte)'A', (byte)'V', (byte)'1', 1],
+            "truncated" => [(byte)'M', (byte)'A', (byte)'V', (byte)'1'],
+            "oversized" => [(byte)'M', (byte)'A', (byte)'V', (byte)'1', 1, 0],
+            _ => throw new ArgumentException("Unknown result fixture scenario.", nameof(scenario))
+        };
+        await File.WriteAllBytesAsync(path, packet);
+        if (scenario == "timeout") await Task.Delay(TimeSpan.FromSeconds(30));
+    }
+
+    private static async Task ReapSupervisedWorkerAsync(Process worker, ClamJob job)
+    {
+        job.TerminateMembers();
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        await worker.WaitForExitAsync(deadline.Token);
+        while (job.GetActiveProcessCount() != 0)
+            await Task.Delay(40, deadline.Token);
+        if (worker.ExitCode != 91)
+            throw new IOException($"Expected explicit Job termination (91), got {worker.ExitCode}.");
+    }
+
+    private static async Task RunSupervisedWorkerAsync(string command, string? scenario,
+        Func<Process, ClamJob, string, Task> observe)
+    {
         if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
         var host = Environment.ProcessPath ?? throw new InvalidOperationException("Missing process path.");
         var args = new List<string>();
@@ -159,9 +264,10 @@ internal static class SuspendedLaunchRegression
             args.Add(typeof(SuspendedLaunchRegression).Assembly.Location);
 
         var directory = Directory.CreateTempSubdirectory("miniav-reader-supervisor-");
-        var marker = Path.Combine(directory.FullName, "pending");
-        args.Add("--native-isolated-reader-worker");
+        var marker = Path.Combine(directory.FullName, "worker-output");
+        args.Add(command);
         args.Add(marker);
+        if (scenario is not null) args.Add(scenario);
         try
         {
             var start = new StartupInfo { Cb = (uint)Marshal.SizeOf<StartupInfo>() };
@@ -178,26 +284,7 @@ internal static class SuspendedLaunchRegression
                 if (ResumeThread(native.ThreadHandle) != 1)
                     throw new Win32Exception(Marshal.GetLastWin32Error(), "Could not resume reader worker.");
 
-                var readiness = Stopwatch.StartNew();
-                while (!File.Exists(marker))
-                {
-                    if (worker.HasExited)
-                        throw new IOException($"Reader worker exited before reaching deferred cleanup ({worker.ExitCode}).");
-                    if (readiness.Elapsed >= TimeSpan.FromSeconds(10))
-                        throw new TimeoutException("Reader worker did not reach deferred cleanup.");
-                    await Task.Delay(40);
-                }
-                var activeMembers = job.GetActiveProcessCount();
-                if (worker.HasExited || activeMembers == 0)
-                    throw new IOException($"Expected a live worker with a deferred reader (active Job members: {activeMembers}).");
-
-                job.TerminateMembers();
-                using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-                await worker.WaitForExitAsync(deadline.Token);
-                while (job.GetActiveProcessCount() != 0)
-                    await Task.Delay(40, deadline.Token);
-                if (worker.ExitCode != 91)
-                    throw new IOException($"Expected explicit Job termination (91), got {worker.ExitCode}.");
+                await observe(worker, job, marker);
             }
             finally
             {
@@ -216,7 +303,6 @@ internal static class SuspendedLaunchRegression
                     CloseHandle(native.ProcessHandle);
                 }
             }
-            Console.WriteLine("M3.3 supervisor reaped isolated worker with pending overlapped read");
         }
         finally
         {

@@ -84,6 +84,72 @@ internal static class SuspendedLaunchRegression
         Console.WriteLine("Suspended-launch failure-cleanup regression passed");
     }
 
+    internal static async Task RunCompletedScanWithDescendantAsync()
+    {
+        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
+        var host = Environment.ProcessPath ?? throw new InvalidOperationException("Missing process path.");
+        var arguments = new List<string>();
+        if (Path.GetFileName(host).Equals("dotnet.exe", StringComparison.OrdinalIgnoreCase))
+            arguments.Add(typeof(SuspendedLaunchRegression).Assembly.Location);
+        var marker = Path.GetTempFileName();
+        arguments.Add("--native-completed-scan-fixture");
+        arguments.Add(marker);
+
+        Process? descendant = null;
+        try
+        {
+            var result = await WindowsSuspendedLauncher.RunAsync(host, arguments, null,
+                768L * 1024 * 1024, 4096, TimeSpan.FromSeconds(20), CancellationToken.None,
+                useOverlappedOutputPipes: true,
+                beforeJobAccountingQueryTestHook: () =>
+                {
+                    if (descendant is not null) return;
+                    var pid = int.Parse(File.ReadAllText(marker), System.Globalization.CultureInfo.InvariantCulture);
+                    descendant = Process.GetProcessById(pid);
+                    _ = descendant.Handle; // Keep the original process identity through cleanup.
+                    if (descendant.HasExited)
+                        throw new Exception("Expected a live descendant at the first Job accounting query.");
+                },
+                afterJobCloseTestHook: () =>
+                {
+                    if (descendant is null || !descendant.HasExited || descendant.ExitCode != 91)
+                        throw new Exception("Expected the live descendant to exit via explicit Job termination.");
+                });
+            if (result.ExitCode != 0 || result.StandardOutput.Trim() != "SCAN_COMPLETE" ||
+                result.StandardError.Length != 0)
+                throw new Exception("Unexpected completed-scan output or exit code.");
+            Console.WriteLine("M3.3 completed scan live descendant terminated before returning the result");
+        }
+        finally
+        {
+            descendant?.Dispose();
+            File.Delete(marker);
+        }
+    }
+
+    internal static void StartCompletedScanDescendant(string marker)
+    {
+        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
+        var exe = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
+        var line = new StringBuilder("\"" + exe +
+            "\" -NoProfile -NonInteractive -Command \"Start-Sleep -Seconds 60\"");
+        var start = new StartupInfo { Cb = (uint)Marshal.SizeOf<StartupInfo>() };
+        // The worker stays in the Job but inherits none of the scanner's pipe handles.
+        if (!CreateProcessW(exe, line, IntPtr.Zero, IntPtr.Zero, false,
+            CreateNoWindow, IntPtr.Zero, null, ref start, out var native))
+            throw new Win32Exception(Marshal.GetLastWin32Error(), "Could not start the fixture descendant.");
+        try
+        {
+            File.WriteAllText(marker, native.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            Console.WriteLine("SCAN_COMPLETE");
+        }
+        finally
+        {
+            CloseHandle(native.ThreadHandle);
+            CloseHandle(native.ProcessHandle);
+        }
+    }
+
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct StartupInfo
     {

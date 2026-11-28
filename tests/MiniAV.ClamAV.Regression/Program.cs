@@ -3,6 +3,18 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using MiniAV.Engines.ClamAV;
 
+if (args is ["--native-completed-scan-descendant-test"])
+{
+    await SuspendedLaunchRegression.RunCompletedScanWithDescendantAsync();
+    return;
+}
+
+if (args is ["--native-completed-scan-fixture", var completedScanMarker])
+{
+    SuspendedLaunchRegression.StartCompletedScanDescendant(completedScanMarker);
+    return;
+}
+
 if (args.Length > 0 && args[0] == "--native-real-clam-smoke-test")
 {
     if (args.Length < 2 || args.Length > 3)

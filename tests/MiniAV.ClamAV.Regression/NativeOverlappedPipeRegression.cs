@@ -53,15 +53,31 @@ internal static class NativeOverlappedPipeRegression
         Console.WriteLine("M3.1 overlapped launcher stage: start suspended child");
         var args = new[] { "-NoProfile", "-NonInteractive", "-Command",
             "[Console]::Out.WriteLine('OVERLAPPED_OUT'); [Console]::Error.WriteLine('OVERLAPPED_ERR'); exit 2" };
+        bool accountingQueried = false;
         var result = await WindowsSuspendedLauncher.RunAsync(exe, args, null,
             768L * 1024 * 1024, 4096, TimeSpan.FromSeconds(20),
-            CancellationToken.None, useOverlappedOutputPipes: true)
+            CancellationToken.None, useOverlappedOutputPipes: true,
+            beforeJobAccountingQueryTestHook: () => accountingQueried = true)
             .WaitAsync(TimeSpan.FromSeconds(30));
+        if (!accountingQueried)
+            throw new Exception("Completed scan skipped Job accounting.");
         if (result.ExitCode != 2 ||
             !result.StandardOutput.Contains("OVERLAPPED_OUT", StringComparison.Ordinal) ||
             !result.StandardError.Contains("OVERLAPPED_ERR", StringComparison.Ordinal))
             throw new Exception("Suspended overlapped stdout/stderr/exit mismatch.");
+        const string injectedQueryFailure = "INJECTED_COMPLETED_SCAN_JOB_ACCOUNTING_FAILURE";
+        try
+        {
+            await WindowsSuspendedLauncher.RunAsync(exe, args, null,
+                768L * 1024 * 1024, 4096, TimeSpan.FromSeconds(20),
+                CancellationToken.None, useOverlappedOutputPipes: true,
+                beforeJobAccountingQueryTestHook: () => throw new InvalidOperationException(injectedQueryFailure))
+                .WaitAsync(TimeSpan.FromSeconds(30));
+            throw new Exception("Completed scan returned a result after Job accounting failed.");
+        }
+        catch (InvalidOperationException ex) when (ex.Message == injectedQueryFailure) { }
         Console.WriteLine("M3.1 suspended overlapped stdout/stderr launcher smoke passed");
+        Console.WriteLine("M3.3 completed scan Job accounting and fail-closed check passed");
     }
 
     // Fault-path smoke. The test-only hook runs before stream owners are disposed.

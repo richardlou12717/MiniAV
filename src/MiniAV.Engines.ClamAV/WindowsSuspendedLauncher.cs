@@ -194,19 +194,21 @@ internal static class WindowsSuspendedLauncher
                 var owner = new DeferredReaderCleanup(owned, readers.ToArray());
                 Exception? jobCloseFailure = null;
                 Exception? readerJoinFailure = null;
-                Exception? jobTerminateFailure = null;
+                Exception? jobQuiescenceFailure = null;
                 try
                 {
-                    // On failure request Job-wide termination while its handle is
-                    // still owned. Continue closing even if explicit termination fails.
-                    if (!operationCompleted && job is not null)
+                    // Confirm zero Job members before releasing the only owned handle.
+                    // On failure request termination before querying accounting.
+                    if (job is not null)
                     {
                         try
                         {
-                            job.TerminateMembers();
-                            await ConfirmJobQuiescenceAsync(job, beforeJobAccountingQueryTestHook).ConfigureAwait(false);
+                            if (!operationCompleted)
+                                job.TerminateMembers();
+                            await ConfirmJobQuiescenceAsync(job, beforeJobAccountingQueryTestHook,
+                                terminateIfActive: operationCompleted).ConfigureAwait(false);
                         }
-                        catch (Exception ex) { jobTerminateFailure = ex; }
+                        catch (Exception ex) { jobQuiescenceFailure = ex; }
                     }
                     // Establish ownership before Job close: even if Job.Dispose()
                     // throws, the read tasks keep their streams until completion.
@@ -260,8 +262,8 @@ internal static class WindowsSuspendedLauncher
                     asyncStderrGuard?.Transfer();
                 }
                 Exception? nativeCleanupFailure = null;
-                if (jobTerminateFailure is not null)
-                    nativeCleanupFailure = CombineCleanupFailures(nativeCleanupFailure, jobTerminateFailure);
+                if (jobQuiescenceFailure is not null)
+                    nativeCleanupFailure = CombineCleanupFailures(nativeCleanupFailure, jobQuiescenceFailure);
                 if (jobCloseFailure is not null)
                     nativeCleanupFailure = CombineCleanupFailures(nativeCleanupFailure, jobCloseFailure);
                 if (readerJoinFailure is not null)
@@ -383,10 +385,10 @@ internal static class WindowsSuspendedLauncher
         throw new InvalidOperationException("Native launcher terminated without a result or exception.");
     }
 
-    // Observe Job-wide termination while the handle is still owned. A return from
-    // TerminateJobObject is only a request; zero active processes is the observed
-    // result for this bounded interval. Query failure and timeout both fail closed.
-    private static async Task ConfirmJobQuiescenceAsync(ClamJob job, Action? beforeQueryTestHook)
+    // Observe zero active Job members while the handle is still owned. After a
+    // successful scan, request termination only if accounting finds members.
+    private static async Task ConfirmJobQuiescenceAsync(ClamJob job, Action? beforeQueryTestHook,
+        bool terminateIfActive = false)
     {
         var deadline = Stopwatch.StartNew();
         while (true)
@@ -396,6 +398,11 @@ internal static class WindowsSuspendedLauncher
             if (active == 0) return;
             if (deadline.Elapsed >= TimeSpan.FromSeconds(5))
                 throw new IOException($"Job termination unconfirmed: {active} active member(s) remain.");
+            if (terminateIfActive)
+            {
+                job.TerminateMembers();
+                terminateIfActive = false;
+            }
             await Task.Delay(40).ConfigureAwait(false);
         }
     }

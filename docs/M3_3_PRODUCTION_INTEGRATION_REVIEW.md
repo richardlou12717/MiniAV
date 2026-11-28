@@ -2,6 +2,10 @@
 
 Date: 2026-10-20. Scope: isolated `WindowsSuspendedLauncher`, `ClamJob`, `ClamProcessRunner`, `ClamAvScanEngine`. **Review only: production runner unchanged, PR #3 Draft.**
 
+## M3.3 Packaged CLI regression gate — 2026-11-28
+- The Windows workflow now executes the built preview CLI with its bundled Worker and a harmless synthetic scanner. It checks `NoMatch`, signature match, and incomplete-scan handling, including CLI exit codes 0, 1 and 3 and paths containing spaces.
+- The new case passed locally and on [Windows CI](https://github.com/richardlou12717/MiniAV/actions/runs/46189497916) at `8caa9ea`. The published preview remains the personal-use release; this commit adds regression coverage to the development branch.
+
 ## M3.3 Personal-use preview accepted — 2026-11-28
 - The project owner ran the preview locally and reported that it was satisfactory for their personal use. This is user acceptance feedback; no performance measurements or detailed test output were supplied.
 - Keep the published preview available as an opt-in personal-use path. Production integration requires a separate decision, and PR #3 remains Draft.

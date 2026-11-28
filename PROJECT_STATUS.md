@@ -4,6 +4,10 @@
 **Active milestone:** M3 — optional ClamAV out-of-process adapter; production native-launch hardening in progress.  
 **State:** M0/M1/M2 merged into stable `main`. M3 remains **unmerged** on `feature/m3-clamav-adapter`, [Draft PR #3](https://github.com/richardlou12717/MiniAV/pull/3) (confirmed open, draft, unmerged on 2026-10-19). **Do not merge without explicit user authorization.**
 
+## M3.3 Packaged CLI regression gate — 2026-11-28
+- The Windows workflow now executes the built preview CLI with its bundled Worker and a harmless synthetic scanner. It checks `NoMatch`, signature match, and incomplete-scan handling, including CLI exit codes 0, 1 and 3 and paths containing spaces.
+- The new case passed locally and on [Windows CI](https://github.com/richardlou12717/MiniAV/actions/runs/46189497916) at `8caa9ea`. The published preview remains the personal-use release; this commit adds regression coverage to the development branch.
+
 ## M3.3 Personal-use preview accepted — 2026-11-28
 - The project owner ran the preview locally and reported that it was satisfactory for their personal use. This is user acceptance feedback; no performance measurements or detailed test output were supplied.
 - Keep the published preview available as an opt-in personal-use path. Production integration requires a separate decision, and PR #3 remains Draft.

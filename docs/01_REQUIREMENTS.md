@@ -1,18 +1,20 @@
-# 需求规格 v0.1
+# Requirements v0.1
 
-| ID | 需求 | 阶段 |
+| ID | Requirement | Milestone |
 |---|---|---|
-| FR-01 | 指定单文件或目录扫描 | M1 |
-| FR-02 | 流式 SHA-256 哈希匹配本地签名 | M1 |
-| FR-03 | 区分 Matched、NoMatch、Skipped、Error | M1 |
-| FR-04 | 跳过符号链接、junction 与重解析点 | M1 |
-| FR-05 | 可取消的扫描、结构化日志与 JSON 输出 | M2 |
-| FR-06 | Windows 桌面 GUI | M2 |
-| FR-07 | 用户明确确认后的可逆隔离与审计 | M2 |
-| FR-08 | 可选 ClamAV 适配器 | M3 |
-| FR-09 | 签名更新真实性校验、版本与回滚 | M3 |
-| FR-10 | 增量扫描和性能优化 | M3 |
+| FR-01 | Scan a selected file or directory | M1 |
+| FR-02 | Match streaming SHA-256 hashes against local signatures | M1 |
+| FR-03 | Distinguish Matched, NoMatch, Skipped, and Error | M1 |
+| FR-04 | Skip symbolic links, junctions, and other reparse points | M1 |
+| FR-05 | Support cancellation, structured logs, and JSON output | M2 |
+| FR-06 | Provide a Windows desktop GUI | M2 |
+| FR-07 | Provide reversible quarantine and auditing after explicit user confirmation | M2 |
+| FR-08 | Provide an optional ClamAV adapter | M3 |
+| FR-09 | Verify signature update authenticity and support versioning and rollback | M3 |
+| FR-10 | Add incremental scanning and performance improvements | M3 |
 
-未匹配不代表安全。权限错误和不可访问路径不能记为阴性。
-隔离需要复验哈希、防止路径穿越、禁止默默覆盖目标文件。
-验收需在 Windows 上构建、运行无害样本，并验证退出码和异常路径。
+A nonmatch does not establish that a file is safe. Permission errors and inaccessible paths must not count as negative results.
+
+Quarantine requires hash revalidation, path traversal protection, and safeguards against silently overwriting destination files.
+
+Acceptance requires a Windows build, harmless sample tests, exit-code checks, and tests of failure paths.

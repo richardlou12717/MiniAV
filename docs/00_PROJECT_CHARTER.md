@@ -1,12 +1,14 @@
-# MiniAV 项目章程
+# MiniAV Project Charter
 
-- 启动：2026-10-17
-- 项目所有者：用户；ChatGPT 在交互会话中担任架构师及开发者
-- 目标：Windows 个人电脑本地按需文件扫描与安全隔离
-- 技术路线：C#/.NET 10；自研只读扫描框架、可选外部引擎，CLI 优先
+- Start date: 2026-10-17.
+- Project owner: the user. ChatGPT acts as architect and developer in interactive sessions.
+- Goal: local, on-demand file scanning and safe quarantine on Windows PCs.
+- Technology: C# and .NET 10, an in-house read-only scanning framework, optional external engines, and a CLI-first approach.
 
-## 设计原则
-最小权限、默认只读、检测与处置分离、审计可追踪、隐私优先、失败如实报告。
+## Design principles
 
-## MVP 不包含
-内核驱动、实时防护、云端上传、自动删除、病毒修复、替代 Defender。
+Use least privilege, scan read-only by default, separate detection from remediation, keep actions auditable, protect privacy, and report failures accurately.
+
+## Outside the MVP
+
+Kernel drivers, real-time protection, cloud uploads, automatic deletion, malware repair, and replacing Microsoft Defender.

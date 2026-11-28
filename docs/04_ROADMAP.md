@@ -1,18 +1,21 @@
-# MiniAV 路线图
+# MiniAV Roadmap at M3 Planning
 
-| 里程碑 | 交付物 | 状态 |
+| Milestone | Deliverables | Status at planning |
 |---|---|---|
-| M0 | 项目结构、文档、只读 CLI 原型 | 完成 |
-| M1 | Core/Hash 模块化、CLI、错误/取消、Windows 回归和 CI | 完成，PR #1 已合并 |
-| M2 | WPF GUI、日志、取消、资源预算、批量刷新、有界日志和回归 | 完成，PR #2 已合并 |
-| M2.1 | 用户明确授权后的安全隔离及可逆恢复 | 待设计（须单独审查） |
-| M3 | 可选独立进程 ClamAV 适配器、签名更新方案 | 下一阶段，尚未启动 |
-| M4 | 并发、增量缓存、进一步性能优化 | 待开发 |
+| M0 | Project structure, documentation, and read-only CLI prototype | Complete |
+| M1 | Modular Core and hash engine, CLI, errors and cancellation, Windows regressions, and CI | Complete, PR #1 merged |
+| M2 | WPF GUI, logging, cancellation, resource budgets, batched refresh, bounded display logs, and regressions | Complete, PR #2 merged |
+| M2.1 | Safe quarantine and reversible recovery with explicit authorization | Design pending, subject to separate review |
+| M3 | Optional out-of-process ClamAV adapter and a signature update plan | Next milestone |
+| M4 | Concurrency, incremental caching, and performance improvements | Planned in this initial roadmap |
 
-## M3 启动顺序
-1. 从最新 main 新建独立功能分支，先审阅架构、安全边界与相关许可。
-2. 明确外部引擎安装/发现、签名库来源与更新策略、无 shell 拼接的进程调用、超时/取消、返回码/故障映射。
-3. 在无真实恶意样本的条件下，先用可控假进程做单元与回归测试。
-4. 按需接入 CLI/WPF，经过 Windows 本地及 GitHub CI 验证后再申请合并。
+## M3 startup sequence
 
-**安全声明**：现阶段仅演示 SHA-256 特征库，不具备真实恶意软件覆盖；NO_MATCH 不代表安全，不替代 Defender。不自动隔离、删除、移动或执行文件。
+1. Create a separate feature branch from current `main`. Review architecture, security boundaries, and relevant licensing first.
+2. Define external engine installation and discovery, signature sources and update policy, direct process arguments, timeouts and cancellation, and exit-code and failure mappings.
+3. Use a controllable test process for unit and regression tests with harmless files.
+4. Add opt-in CLI and WPF integration as needed. Complete local Windows and GitHub CI verification before requesting a merge.
+
+The baseline SHA-256 scanner uses harmless demonstration signatures. A `NO_MATCH` result does not establish that a file is safe. Keep Microsoft Defender enabled. Scanning leaves files in place and does not execute, delete, move, or quarantine them.
+
+See [project status](../PROJECT_STATUS.md) for current development and the opt-in ClamAV preview.

@@ -325,7 +325,7 @@ Directory.CreateDirectory(temp);
 try
 {
     var executable = Path.Combine(temp, "clamscan.exe");
-    var file = Path.Combine(temp, "a file 中文.txt");
+    var file = Path.Combine(temp, "a file \u4E2D\u6587.txt");
     await File.WriteAllTextAsync(executable, "harmless fake executable marker");
     await File.WriteAllTextAsync(file, "harmless fixture");
     var fake = new FakeRunner();
@@ -440,7 +440,7 @@ try
                 }
             }
         }
-        var argv = new[] { "a file 中文.txt", "quote\"inside", @"C:\folder\", "", @"--database=C:\Clam DB" };
+        var argv = new[] { "a file \u4E2D\u6587.txt", "quote\"inside", @"C:\folder\", "", @"--database=C:\Clam DB" };
         var commandLine = WindowsArgumentEncoding.Build(@"C:\Program Files\ClamAV\clamscan.exe", argv);
         var nativeArgs = NativeCommandLineTest.Parse(commandLine);
         Require(nativeArgs.SequenceEqual(new[] { @"C:\Program Files\ClamAV\clamscan.exe" }.Concat(argv)),

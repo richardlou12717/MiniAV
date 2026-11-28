@@ -170,7 +170,7 @@
 - Preserve `main`, production Runner and Draft PR #3. Next work should target observable native thread/process close errors without masking the primary failure, and a fail-closed recovery strategy for an unconfirmed Job kill.
 
 ## M3.3 full regression + real native ClamAV Windows acceptance — 2026-10-20
-- User replied “通过” to the two requested Windows checks: `scripts/regression-test.ps1` and opt-in `--native-real-clam-smoke-test "C:\\Program Files\\ClamAV\\clamscan.exe"`. Record **user-reported PASS for both**, but no detailed stdout, installed database version, or per-test log was supplied.
+- User replied “passed” to the two requested Windows checks: `scripts/regression-test.ps1` and opt-in `--native-real-clam-smoke-test "C:\\Program Files\\ClamAV\\clamscan.exe"`. Record **user-reported PASS for both**, but no detailed stdout, installed database version, or per-test log was supplied.
 - The real native smoke runs a harmless file through `ClamAvScanEngine` with explicit `NativeClamProcessRunnerPrototype`, without switching default production Runner. It establishes one real ClamAV NoMatch path, **not** malware detection coverage, database freshness or broader environment compatibility.
 - Remaining M3.3 blockers: current-head CI confirmation, cleanup guarantees on actual first Job CloseHandle failure, indefinite overlapped reader/kernel-I/O edge cases, and eventual separate WPF/CLI production-integration acceptance. Draft PR #3 stays Draft and main stable.
 
@@ -257,7 +257,7 @@
 
 ## M3.3 Windows close-error acceptance — 2026-10-20
 - User reported **PASS** after correcting the `--native-job-close-error-test` invalid-handle fixture to non-pseudo `0x12345` (commit `4e497d8`). The test exercises a real failing `CloseHandle` and verifies one-way handle ownership/no repeated close.
-- User's brief “通过” does **not independently establish** full `scripts/regression-test.ps1` PASS; that remains pending. This invalid-handle fixture does not simulate a live Job close failure with descendants, so cannot establish process-tree termination under that fault.
+- User's brief “passed” does **not independently establish** full `scripts/regression-test.ps1` PASS; that remains pending. This invalid-handle fixture does not simulate a live Job close failure with descendants, so cannot establish process-tree termination under that fault.
 - Next: full Windows regression; then separate live Job/descendant fault behavior and original-plus-cleanup-error preservation. Keep Draft PR #3 unmerged and production runner unchanged.
 
 ## M3.3 Windows regression correction — 2026-10-20 (NEWEST)
@@ -276,7 +276,7 @@
 
 **Branch:** `feature/m3-clamav-adapter` in public GitHub repository `richardlou12717/MiniAV`; [Draft PR #3](https://github.com/richardlou12717/MiniAV/pull/3) must remain Draft/unmerged. `main` retains M0–M2. Do not switch the production `ClamProcessRunner` without explicit review and Windows acceptance. The shipping runner still uses `Process.Start` before `ClamJob.Attach` (startup race). Experimental `WindowsSuspendedLauncher` attaches Job before resume but is **not integrated**.
 
-**Milestone:** M3.2 diagnostics validated; M3.3 production-integration safety hardening active. **Most recent user Windows acceptance:** `--native-timeout-cleanup-double-fault-test` PASS on 2026-10-20. User's brief "通过了" did not distinguish whether the separately requested `--native-overlapped-failure-test` was rerun; prior PASS remains valid, no new PASS asserted.
+**Milestone:** M3.2 diagnostics validated; M3.3 production-integration safety hardening active. **Most recent user Windows acceptance:** `--native-timeout-cleanup-double-fault-test` PASS on 2026-10-20. User's brief "passed" did not distinguish whether the separately requested `--native-overlapped-failure-test` was rerun; prior PASS remains valid, no new PASS asserted.
 
 **Recent GitHub commits (chronological):**
 - `3f204a1` deferred-disposal error observability; `1caa209` 80-iteration overlapped stress suite.
@@ -533,7 +533,7 @@ dotnet run --project $project -c Release -- --native-failure-repeat-test
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\regression-test.ps1
 ```
 
-**New session prompt:** “继续 MiniAV 项目。读取私有仓库 `richardlou12717/MiniAV` 的 `feature/m3-clamav-adapter` 分支上最新 `PROJECT_STATUS.md` 的 CURRENT HANDOFF 及 `docs/M3_NATIVE_LAUNCHER_PLAN.md`。M3.1 的取消、超时、输出限额、子进程清理和30次异常重复测试均已有 Windows PASS，但同步 `CreatePipe` 管道的 reader task 确定性退出尚未解决。请从这一阻塞项继续，保持 PR #3 Draft，不合并 main。”
+**New session prompt:** “Continue MiniAV. Read CURRENT HANDOFF in the latest `PROJECT_STATUS.md` and `docs/M3_NATIVE_LAUNCHER_PLAN.md` on `feature/m3-clamav-adapter` in `richardlou12717/MiniAV`, which was private at the time. M3.1 cancellation, deadlines, output limits, descendant cleanup, and 30 repeated failure runs passed on Windows. Deterministic reader-task exit with synchronous `CreatePipe` remained unresolved. Resume at that blocker. Keep PR #3 Draft and leave `main` unmerged.”
 
 ## Repository and working agreement
 - Private repo: https://github.com/richardlou12717/MiniAV
@@ -705,4 +705,6 @@ dotnet run --project .\tests\MiniAV.ClamAV.Regression\MiniAV.ClamAV.Regression.c
 - `docs/M3_CLAMAV_ADAPTER_DESIGN.md`, `docs/02_ARCHITECTURE.md`, `docs/03_SECURITY_MODEL.md`, `docs/05_DECISIONS.md`, `docs/06_ENGINEERING.md`: earlier decisions and architecture.
 
 ## New-session starter (paste this)
-> 继续 MiniAV 项目。请先阅读本文件顶部的 2026-10-20 最新交接，以及 docs/M3_3_PRODUCTION_INTEGRATION_REVIEW.md。当前 M3.3，优先修复 ClamJob.Dispose 忽略 CloseHandle 失败的问题。仓库现已公开，但 PR #3 仍为 Draft；不改 main、不直接替换生产 Runner。\n\n> （旧交接，仅供历史参考）继续 MiniAV 项目。请从 GitHub 私有仓库 `richardlou12717/MiniAV` 的 **`feature/m3-clamav-adapter` 分支**读取最新 `PROJECT_STATUS.md`、`docs/M3_NATIVE_LAUNCHER_PLAN.md` 和相关代码。M3 原生 `STARTUPINFOEX` stdout/stderr 原型在 Windows 本机已通过 `--native-io-test`；现在继续 M3.1 生产级原生启动器的取消、超时与资源清理设计和实现。不要合并 Draft PR #3；保持 `main` 稳定。
+> Continue MiniAV. Read the October 20, 2026 handoff at the top of this file and `docs/M3_3_PRODUCTION_INTEGRATION_REVIEW.md`. At this M3.3 stage, prioritize reporting `CloseHandle` failures from `ClamJob.Dispose`. The repository is public. Keep PR #3 Draft, leave `main` stable, and keep the existing production Runner.
+
+> Historical handoff. Read `PROJECT_STATUS.md`, `docs/M3_NATIVE_LAUNCHER_PLAN.md`, and the related code on `feature/m3-clamav-adapter` in `richardlou12717/MiniAV`, which was private at the time. The native `STARTUPINFOEX` stdout and stderr prototype passed `--native-io-test` on the owner's Windows PC. Continue M3.1 work on native launcher cancellation, deadlines, and resource cleanup. Keep PR #3 Draft and leave `main` stable.

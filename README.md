@@ -1,22 +1,22 @@
-# MiniAV — Windows 本地按需扫描工具
+# MiniAV — Local, On-Demand Windows Scanner
 
-**项目状态：M0/M1/M2 已完成；M3（可选 ClamAV 适配器）待启动。**
-技术：C# / .NET 10，Windows x64；CLI + WPF，独立 Core 和 SHA-256 引擎。
-仓库主分支：`main`；完整跨会话交接以 [PROJECT_STATUS.md](PROJECT_STATUS.md) 为准。
+M0, M1, and M2 are complete on `main`. This branch develops the optional M3 ClamAV adapter. See [project status](PROJECT_STATUS.md) for the handoff and current verification evidence.
 
-> **演示程序，不是可替代杀毒软件的正式安全产品。** 仅使用无害 SHA-256 演示签名，`NO_MATCH` 不代表文件安全；不关闭或替代 Microsoft Defender。
+MiniAV uses C# and .NET 10 on Windows x64, with CLI and WPF frontends, a separate Core, and a SHA-256 engine. The baseline demo engine uses harmless demonstration signatures. A `NO_MATCH` result does not establish that a file is safe. Keep Microsoft Defender enabled.
 
-## 代码结构
-- `src/MiniAV.Core/` — ScanCoordinator、扫描契约、资源预算、关闭生命周期控制
-- `src/MiniAV.Engines.Hash/` — SHA-256 流式检测与演示签名库
-- `src/MiniAV.Cli/` — CLI 扫描入口
-- `src/MiniAV.Wpf/` — 图形界面、文件/目录选择、计数、取消、报告保存
-- `tests/MiniAV.Core.Regression/` — 可重复的核心回归测试
-- `scripts/regression-test.ps1` — Windows CLI/Core 测试
-- `.github/workflows/windows-ci.yml` — Windows CLI/WPF Release 构建和回归
+## Repository layout
 
-## Windows 快速开始
-安装 .NET 10 SDK，在仓库根目录运行：
+- `src/MiniAV.Core/` contains the coordinator, scanning contracts, resource budgets, and window-close lifecycle control.
+- `src/MiniAV.Engines.Hash/` contains streaming SHA-256 matching and demonstration signature support.
+- `src/MiniAV.Cli/` contains the CLI.
+- `src/MiniAV.Wpf/` contains the GUI, file and directory selection, counts, cancellation, and report export.
+- `tests/MiniAV.Core.Regression/` contains repeatable Core regression tests.
+- `scripts/regression-test.ps1` runs Windows CLI and Core tests.
+- `.github/workflows/windows-ci.yml` builds the Windows CLI and WPF Release configurations and runs regressions.
+
+## Windows quick start
+
+Install the .NET 10 SDK and run from the repository root:
 
 ```powershell
 dotnet run --project .\src\MiniAV.Cli -- --path .\tests\fixtures --db .\signatures\demo-hashes.json
@@ -24,15 +24,16 @@ dotnet run --project .\src\MiniAV.Wpf -c Release
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\regression-test.ps1
 ```
 
-CLI 对演示匹配返回 1；无匹配且没有错误返回 0；扫描错误、限制触发或引擎不可用返回 3；无效参数返回 2；用户取消返回 130。只有 SHA-256 演示签名命中，不代表检出真实恶意软件。
+The CLI returns 1 for a demonstration match, 0 for no match with no errors, 3 for scan errors, exceeded limits, or engine unavailability, 2 for invalid arguments, and 130 for user cancellation. A match against the demonstration signatures does not establish malware detection.
 
-WPF 提供可选文件数、单文件 MiB 和扫描秒数限制；留空表示不限制。运行期间可取消，超时及限制均明确标记不完整。界面待处理队列有界，显示日志容量有限；超限后的手动导出会标记为 `PARTIAL DISPLAY LOG`，**不是完整的审计日志**。
+WPF supports optional limits for file count, MiB per file, and scan duration in seconds. Leave a limit blank for unlimited scanning. Cancellation, timeouts, and exceeded limits are reported as incomplete scans. The pending UI queue and displayed log are bounded. A manual export after truncation is labeled `PARTIAL DISPLAY LOG`.
 
-## 安全边界及后续
-- 扫描只读，不自动删除、移动、隔离或执行被扫描文件；不安装驱动。
-- 默认不上传文件或路径；不自动将扫描日志落盘。
-- M3 将先设计可选外部 ClamAV 进程接口、安全参数、取消/超时与特征更新策略；不是现有功能。
-- 项目架构、安全模型、路线图分别参见 `docs/02_ARCHITECTURE.md`、`docs/03_SECURITY_MODEL.md`、`docs/04_ROADMAP.md`。
+## Safety boundaries
+
+- Scanning is read-only. It leaves scanned files in place without automatically deleting, moving, quarantining, or executing them. It installs no kernel drivers.
+- By default, content and paths stay local, and scan logs are only saved on request.
+- The M3 plan covers an optional local ClamAV process, safe arguments, cancellation and timeouts, and a signature update policy. See the preview below for the opt-in implementation.
+- See the [architecture](docs/02_ARCHITECTURE.md), [security model](docs/03_SECURITY_MODEL.md), and [roadmap](docs/04_ROADMAP.md).
 
 ### Supervised ClamAV Worker (Windows x64 preview)
 

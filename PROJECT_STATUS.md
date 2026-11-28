@@ -5,7 +5,7 @@ Status: **M0–M2 stable; M4.1 in development on a separate branch.**
 
 ## M4.1 CLI first slice — 2026-11-28
 - Add and list user-managed SHA-256 rules, toggle enabled state, and scan against a separate custom database. Hits report the enabled rule ID as a Custom Signature Match. The demo engine entry point keeps its existing behavior.
-- Windows acceptance pending. Structured import/export, metadata editing/deletion and WPF management are follow-up M4.1 work. Hex patterns and YARA remain later proposals.
+- Local Windows regression and [Windows CI](https://github.com/richardlou12717/MiniAV/actions/runs/46190093604) passed on `744c14d`, including storage round-trip, toggling enabled state, duplicate/invalid inputs, match/no-match and unchanged file digest. Structured import/export, metadata editing/deletion and WPF management are follow-up M4.1 work. Hex patterns and YARA remain later proposals.
 
 ## Source of truth and branches
 - Private GitHub repository: https://github.com/richardlou12717/MiniAV

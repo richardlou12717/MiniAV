@@ -224,7 +224,7 @@ internal static class SuspendedLaunchRegression
         using var stream = File.OpenRead(path);
         // Four version bytes, one outcome, and at most one byte to detect excess.
         Span<byte> packet = stackalloc byte[6];
-        if (stream.ReadAtLeast(packet, packet.Length, throwIfEndOfStream: false) != 5 ||
+        if (stream.ReadAtLeast(packet, packet.Length, false) != 5 ||
             !packet[..4].SequenceEqual("MAV1"u8) || packet[4] > 2)
             throw new InvalidDataException("Invalid isolated worker result packet.");
         return packet[4];

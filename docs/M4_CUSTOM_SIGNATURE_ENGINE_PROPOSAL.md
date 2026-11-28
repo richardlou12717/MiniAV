@@ -1,6 +1,6 @@
 # M4 — Custom Signature Engine (Future Proposal)
 
-**Status:** M4.1 CLI development started with user approval on an independent branch from stable main. M3 remains an opt-in preview on its own branch.
+**Status:** The agreed M4.1 SHA-256 and M4.2 byte-pattern scope has passed Windows acceptance on an independent branch from stable main. M3 remains an opt-in preview on its own branch.
 
 ## Purpose
 

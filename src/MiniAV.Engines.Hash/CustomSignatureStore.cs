@@ -207,7 +207,7 @@ public static class CustomSignatureStore
         return new Snapshot($"{label} v{database.FormatVersion} ({revision})", database.Rules.AsReadOnly());
     }
 
-    private static BinarySignaturePattern? ValidateRules(List<CustomSignatureRule> rules)
+    private static void ValidateRules(List<CustomSignatureRule> rules)
     {
         if (rules.Count > MaxRules)
             throw new InvalidDataException("A custom signature database supports at most 1000 rules.");
@@ -233,7 +233,7 @@ public static class CustomSignatureStore
         }
     }
 
-    private static void ValidateRule(CustomSignatureRule? rule)
+    private static BinarySignaturePattern? ValidateRule(CustomSignatureRule? rule)
     {
         if (rule is null || string.IsNullOrEmpty(rule.Id) || rule.Id.Length > 64 ||
             !rule.Id.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_'))

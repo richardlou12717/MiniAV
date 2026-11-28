@@ -3,7 +3,8 @@
 Last updated: 2026-11-28
 Status: **M0–M2 stable; M4.1 in development on a separate branch.**
 
-## M4.1 CLI rule management and backup — 2026-11-28 (WINDOWS PENDING)
+## M4.1 CLI rule management and backup — 2026-11-28 (WINDOWS PASS)
+- Local Windows and [Windows CI](https://github.com/richardlou12717/MiniAV/actions/runs/46190500104) passed on `9315b1f`. The new tests cover edit and delete, export without overwrite, merging with enabled state preserved, and byte-for-byte rollback on conflicting or malformed input.
 - Added metadata and digest editing, rule deletion, strict merge import and non-overwriting export of the custom database. Reads remain snapshot-based; writes are serialized and committed through a same-directory replacement.
 - WPF rule management remains the next M4.1 slice. The scan itself remains report-only.
 

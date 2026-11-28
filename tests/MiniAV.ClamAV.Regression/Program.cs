@@ -3,6 +3,23 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using MiniAV.Engines.ClamAV;
 
+if (args.Length > 0 && args[0] == "--native-supervised-real-clam-test")
+{
+    if (args.Length < 2 || args.Length > 3)
+        throw new ArgumentException("Usage: --native-supervised-real-clam-test <clamscan.exe> [database-directory]");
+    await SuspendedLaunchRegression.RunSupervisedRealClamAsync(args[1], args.Length == 3 ? args[2] : null);
+    return;
+}
+
+if (args.Length > 0 && args[0] == "--native-isolated-real-clam-worker")
+{
+    if (args.Length < 4 || args.Length > 5)
+        throw new ArgumentException("Invalid supervised real ClamAV worker arguments.");
+    await SuspendedLaunchRegression.ScanSupervisedFixtureAsync(args[1], args[2], args[3],
+        args.Length == 5 ? args[4] : null);
+    return;
+}
+
 if (args is ["--native-isolated-result-protocol-test"])
 {
     await SuspendedLaunchRegression.RunSupervisedResultProtocolAsync();

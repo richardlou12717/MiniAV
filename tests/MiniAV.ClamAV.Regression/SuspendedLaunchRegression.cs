@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
+using MiniAV.Core;
 using MiniAV.Engines.ClamAV;
 
 // Windows-only test prototype. Not wired into production ClamProcessRunner.
@@ -152,7 +153,7 @@ internal static class SuspendedLaunchRegression
 
     internal static async Task RunIsolatedReaderSupervisorAsync()
     {
-        await RunSupervisedWorkerAsync("--native-isolated-reader-worker", null, async (worker, job, marker) =>
+        await RunSupervisedWorkerAsync("--native-isolated-reader-worker", [], async (worker, job, marker) =>
         {
             var readiness = Stopwatch.StartNew();
             while (!File.Exists(marker))
@@ -173,30 +174,8 @@ internal static class SuspendedLaunchRegression
 
     internal static async Task RunSupervisedResultProtocolAsync()
     {
-        async Task<byte> RunCaseAsync(string scenario)
-        {
-            byte result = 0;
-            await RunSupervisedWorkerAsync("--native-isolated-result-worker", scenario,
-                async (worker, job, resultPath) =>
-                {
-                    using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-                    try
-                    {
-                        await worker.WaitForExitAsync(deadline.Token);
-                        while (job.GetActiveProcessCount() != 0)
-                            await Task.Delay(40, deadline.Token);
-                    }
-                    catch (OperationCanceledException) when (deadline.IsCancellationRequested)
-                    {
-                        await ReapSupervisedWorkerAsync(worker, job);
-                        throw new TimeoutException("Result worker exceeded its execution deadline.");
-                    }
-                    if (worker.ExitCode != 0)
-                        throw new IOException("Result worker did not exit cleanly.");
-                    result = ReadWorkerResult(resultPath);
-                });
-            return result;
-        }
+        Task<byte> RunCaseAsync(string scenario) => RunSupervisedResultAsync(
+            "--native-isolated-result-worker", [scenario], TimeSpan.FromSeconds(5));
 
         if (await RunCaseAsync("complete") != 1)
             throw new Exception("Complete worker result did not round-trip.");
@@ -217,6 +196,74 @@ internal static class SuspendedLaunchRegression
         catch (TimeoutException ex) when (ex.Message == "Result worker exceeded its execution deadline.") { }
 
         Console.WriteLine("M3.3 isolated worker result bounds and timeout checks passed");
+    }
+
+    internal static async Task RunSupervisedRealClamAsync(string executable, string? database)
+    {
+        if (!Path.IsPathFullyQualified(executable) || !File.Exists(executable) ||
+            !Path.GetFileName(executable).Equals("clamscan.exe", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("An existing absolute clamscan.exe path is required.");
+        if (database is not null && (!Path.IsPathFullyQualified(database) || !Directory.Exists(database)))
+            throw new ArgumentException("Database directory must be an existing absolute directory.");
+
+        var directory = Directory.CreateTempSubdirectory("miniav-supervised-clam-");
+        var sample = Path.Combine(directory.FullName, "harmless sample with spaces.txt");
+        try
+        {
+            await File.WriteAllTextAsync(sample, "Harmless MiniAV supervised ClamAV integration fixture.");
+            var arguments = database is null ? new[] { executable, sample } : [executable, sample, database];
+            var outcome = await RunSupervisedResultAsync("--native-isolated-real-clam-worker", arguments,
+                TimeSpan.FromMinutes(3) + TimeSpan.FromSeconds(15), 2L * 1024 * 1024 * 1024);
+            if (outcome != 0)
+                throw new IOException($"Supervised real ClamAV scan returned outcome {outcome}, expected NoMatch (0).");
+            Console.WriteLine("M3.3 supervised real ClamAV worker returned NoMatch for the harmless file");
+        }
+        finally
+        {
+            File.Delete(sample);
+            directory.Delete();
+        }
+    }
+
+    internal static async Task ScanSupervisedFixtureAsync(
+        string resultPath, string executable, string sample, string? database)
+    {
+        var engine = new ClamAvScanEngine(executable, database,
+            processTimeout: TimeSpan.FromMinutes(3),
+            processRunner: new NativeClamProcessRunnerPrototype());
+        var result = await engine.ScanFileAsync(sample);
+        byte outcome = result.Status switch
+        {
+            ScanStatus.NoMatch => 0,
+            ScanStatus.Matched => 1,
+            _ => 2
+        };
+        await File.WriteAllBytesAsync(resultPath, [(byte)'M', (byte)'A', (byte)'V', (byte)'1', outcome]);
+    }
+
+    private static async Task<byte> RunSupervisedResultAsync(string command,
+        IReadOnlyList<string> arguments, TimeSpan timeout, long memoryLimit = 768L * 1024 * 1024)
+    {
+        byte result = 0;
+        await RunSupervisedWorkerAsync(command, arguments, async (worker, job, resultPath) =>
+        {
+            using var deadline = new CancellationTokenSource(timeout);
+            try
+            {
+                await worker.WaitForExitAsync(deadline.Token);
+                while (job.GetActiveProcessCount() != 0)
+                    await Task.Delay(40, deadline.Token);
+            }
+            catch (OperationCanceledException) when (deadline.IsCancellationRequested)
+            {
+                await ReapSupervisedWorkerAsync(worker, job);
+                throw new TimeoutException("Result worker exceeded its execution deadline.");
+            }
+            if (worker.ExitCode != 0)
+                throw new IOException($"Result worker did not exit cleanly ({worker.ExitCode}).");
+            result = ReadWorkerResult(resultPath);
+        }, memoryLimit);
+        return result;
     }
 
     private static byte ReadWorkerResult(string path)
@@ -254,8 +301,8 @@ internal static class SuspendedLaunchRegression
             throw new IOException($"Expected explicit Job termination (91), got {worker.ExitCode}.");
     }
 
-    private static async Task RunSupervisedWorkerAsync(string command, string? scenario,
-        Func<Process, ClamJob, string, Task> observe)
+    private static async Task RunSupervisedWorkerAsync(string command, IReadOnlyList<string> arguments,
+        Func<Process, ClamJob, string, Task> observe, long memoryLimit = 768L * 1024 * 1024)
     {
         if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
         var host = Environment.ProcessPath ?? throw new InvalidOperationException("Missing process path.");
@@ -267,7 +314,7 @@ internal static class SuspendedLaunchRegression
         var marker = Path.Combine(directory.FullName, "worker-output");
         args.Add(command);
         args.Add(marker);
-        if (scenario is not null) args.Add(scenario);
+        args.AddRange(arguments);
         try
         {
             var start = new StartupInfo { Cb = (uint)Marshal.SizeOf<StartupInfo>() };
@@ -280,7 +327,7 @@ internal static class SuspendedLaunchRegression
             try
             {
                 using var worker = Process.GetProcessById(checked((int)native.ProcessId));
-                using var job = ClamJob.Attach(worker, 768L * 1024 * 1024);
+                using var job = ClamJob.Attach(worker, memoryLimit);
                 if (ResumeThread(native.ThreadHandle) != 1)
                     throw new Win32Exception(Marshal.GetLastWin32Error(), "Could not resume reader worker.");
 

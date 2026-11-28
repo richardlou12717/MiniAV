@@ -2,6 +2,11 @@
 
 Date: 2026-10-20. Scope: isolated `WindowsSuspendedLauncher`, `ClamJob`, `ClamProcessRunner`, `ClamAvScanEngine`. **Review only: production runner unchanged, PR #3 Draft.**
 
+## M3.3 Supervised real ClamAV harmless-file smoke — 2026-11-28 (WINDOWS PENDING)
+- The opt-in `--native-supervised-real-clam-test` runs a harmless temporary file through the existing scan engine and isolated native runner in a separately supervised Worker, then checks the versioned result for `NoMatch`. The supervisor owns the sample and waits for a clean Worker exit and an empty Job before reading the result.
+- This is a regression fixture outside the production path. It tests a single harmless scan, not malware detection or signatures' freshness. The outstanding kernel I/O and real first Job-close gates remain open.
+- [Windows CI run 798](https://github.com/richardlou12717/MiniAV/actions/runs/46180510507) passed for the previous protocol implementation.
+
 ## M3.3 Bounded isolated Worker result protocol — 2026-11-28 (WINDOWS PASS)
 - Local Windows PASS on `ab41581` for `--native-isolated-result-protocol-test` and `--native-isolated-reader-supervisor-test` (exit 0). The existing supervisor test covers the shared launch and reap code refactored for the packet prototype.
 - The opt-in supervisor fixture now reads a versioned, five-byte result file only after the Worker and its Job exit cleanly. It reads at most six bytes to detect oversized input and rejects truncated, invalid or oversized packets. The Worker deadline is five seconds, followed by the existing bounded Job reap on timeout.

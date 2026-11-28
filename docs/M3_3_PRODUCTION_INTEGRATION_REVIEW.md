@@ -2,7 +2,8 @@
 
 Date: 2026-10-20. Scope: isolated `WindowsSuspendedLauncher`, `ClamJob`, `ClamProcessRunner`, `ClamAvScanEngine`. **Review only: production runner unchanged, PR #3 Draft.**
 
-## M3.3 Bounded isolated Worker result protocol — 2026-11-28 (WINDOWS PENDING)
+## M3.3 Bounded isolated Worker result protocol — 2026-11-28 (WINDOWS PASS)
+- Local Windows PASS on `ab41581` for `--native-isolated-result-protocol-test` and `--native-isolated-reader-supervisor-test` (exit 0). The existing supervisor test covers the shared launch and reap code refactored for the packet prototype.
 - The opt-in supervisor fixture now reads a versioned, five-byte result file only after the Worker and its Job exit cleanly. It reads at most six bytes to detect oversized input and rejects truncated, invalid or oversized packets. The Worker deadline is five seconds, followed by the existing bounded Job reap on timeout.
 - The focused `--native-isolated-result-protocol-test` checks a complete result, truncated and oversized packets, and a timed-out Worker that attempts to publish a complete packet before exit. This is a fixed-size local-file protocol prototype with synthetic outcomes. Production and real ClamAV behavior are outside this acceptance.
 

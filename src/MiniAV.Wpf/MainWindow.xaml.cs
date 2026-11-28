@@ -13,6 +13,8 @@ namespace MiniAV.Wpf;
 public partial class MainWindow : Window
 {
     private CancellationTokenSource? scanCancellation;
+    private SupervisedClamAvScanEngine? previewEngine;
+    private (string Executable, string? Database) previewConfiguration;
     private readonly ScanCloseGate closeGate = new();
     private int processed, matched, noMatch, skipped, errors;
     private readonly BlockingCollection<ScanResult> pendingResults = new(new ConcurrentQueue<ScanResult>(), 2000);
@@ -91,7 +93,7 @@ public partial class MainWindow : Window
     private void EngineBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
         if (DatabaseBox is null || ClamExecutableBox is null || ClamDatabaseBox is null) return;
-        var hash = EngineBox.SelectedIndex != 1;
+        var hash = EngineBox.SelectedIndex is not (1 or 2);
         DatabaseBox.IsEnabled = hash;
         BrowseDatabaseButton.IsEnabled = hash;
         ClamExecutableBox.IsEnabled = !hash;
@@ -188,13 +190,28 @@ public partial class MainWindow : Window
             MaxScanDuration: secondsValue is long seconds ? TimeSpan.FromSeconds(seconds) : null);
 
         IScanEngine engine;
-        if (EngineBox.SelectedIndex == 1)
+        if (EngineBox.SelectedIndex is 1 or 2)
         {
             try
             {
-                var clamDatabase = ClamDatabaseBox.Text.Trim();
-                engine = new ClamAvScanEngine(ClamExecutableBox.Text.Trim(),
-                    string.IsNullOrWhiteSpace(clamDatabase) ? null : clamDatabase);
+                var executable = ClamExecutableBox.Text.Trim();
+                var databaseInput = ClamDatabaseBox.Text.Trim();
+                var database = string.IsNullOrWhiteSpace(databaseInput) ? null : databaseInput;
+                if (EngineBox.SelectedIndex == 2)
+                {
+                    var configuration = (executable, database);
+                    if (previewEngine is null || previewConfiguration != configuration)
+                    {
+                        previewEngine = new SupervisedClamAvScanEngine(
+                            SupervisedClamAvScanEngine.BundledWorkerPath, executable, database);
+                        previewConfiguration = configuration;
+                    }
+                    engine = previewEngine;
+                }
+                else
+                {
+                    engine = new ClamAvScanEngine(executable, database);
+                }
             }
             catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
             {
@@ -231,7 +248,12 @@ public partial class MainWindow : Window
         MaxFilesBox.IsEnabled = MaxFileMiBBox.IsEnabled = MaxDurationBox.IsEnabled = false;
         BrowseFileButton.IsEnabled = BrowseFolderButton.IsEnabled = BrowseDatabaseButton.IsEnabled = false;
         BusyBar.Visibility = Visibility.Visible;
-        StatusText.Text = EngineBox.SelectedIndex == 1 ? "Scanning using ClamAV (database freshness unverified)..." : "Scanning using demo SHA-256 signatures...";
+        StatusText.Text = EngineBox.SelectedIndex switch
+        {
+            2 => "Scanning using the supervised ClamAV Worker preview...",
+            1 => "Scanning using ClamAV (database freshness unverified)...",
+            _ => "Scanning using demo SHA-256 signatures..."
+        };
 
         try
         {

@@ -400,6 +400,82 @@ internal static class WindowsSuspendedLauncher
         throw new InvalidOperationException("Native launcher terminated without a result or exception.");
     }
 
+    internal static async Task<int> RunWorkerWithoutPipesAsync(string executable,
+        IReadOnlyList<string> args, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var command = new StringBuilder(WindowsArgumentEncoding.Build(executable, args));
+        var startup = new StartupInfoEx
+        {
+            StartupInfo = new StartupInfo { Cb = (uint)Marshal.SizeOf<StartupInfo>() }
+        };
+        if (!CreateProcessW(executable, command, IntPtr.Zero, IntPtr.Zero, false,
+                Suspended | NoWindow, IntPtr.Zero, Path.GetDirectoryName(executable),
+                ref startup, out var native))
+            throw new Win32Exception(Marshal.GetLastWin32Error(), "ClamAV Worker launch failed.");
+
+        ClamJob? job = null;
+        Exception? operationFailure = null;
+        try
+        {
+            using var worker = Process.GetProcessById(checked((int)native.ProcessId));
+            job = ClamJob.Attach(worker, 2L * 1024 * 1024 * 1024);
+            token.ThrowIfCancellationRequested();
+            if (ResumeThread(native.ThreadHandle) != 1)
+                throw new Win32Exception(Marshal.GetLastWin32Error(), "ClamAV Worker resume failed.");
+            await worker.WaitForExitAsync(token).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            return worker.ExitCode;
+        }
+        catch (Exception ex)
+        {
+            operationFailure = ex;
+            throw;
+        }
+        finally
+        {
+            Exception? cleanupFailure = null;
+            if (job is not null)
+            {
+                try
+                {
+                    if (operationFailure is not null) job.TerminateMembers();
+                    await ConfirmJobQuiescenceAsync(job, null,
+                        terminateIfActive: operationFailure is null).ConfigureAwait(false);
+                }
+                catch (Exception ex) { cleanupFailure = ex; }
+                try { job.Dispose(); }
+                catch (Exception ex) { cleanupFailure = CombineCleanupFailures(cleanupFailure, ex); }
+            }
+            try
+            {
+                // Also cover a suspended worker whose Job assignment failed.
+                var wait = WaitForSingleObject(native.ProcessHandle, 0);
+                if (wait == WaitTimeout)
+                {
+                    var requested = TerminateProcess(native.ProcessHandle, 91);
+                    var error = requested ? 0 : Marshal.GetLastWin32Error();
+                    wait = WaitForSingleObject(native.ProcessHandle, 5000);
+                    if (wait != WaitObject0 && !requested)
+                        throw new Win32Exception(error, "Could not terminate the ClamAV Worker.");
+                }
+                if (wait != WaitObject0)
+                    throw new IOException("Could not confirm ClamAV Worker exit.");
+            }
+            catch (Exception ex) { cleanupFailure = CombineCleanupFailures(cleanupFailure, ex); }
+
+            if (!CloseHandle(native.ThreadHandle))
+                cleanupFailure = CombineCleanupFailures(cleanupFailure,
+                    new Win32Exception(Marshal.GetLastWin32Error(), "Closing Worker thread handle failed."));
+            if (!CloseHandle(native.ProcessHandle))
+                cleanupFailure = CombineCleanupFailures(cleanupFailure,
+                    new Win32Exception(Marshal.GetLastWin32Error(), "Closing Worker process handle failed."));
+            if (cleanupFailure is not null)
+                throw new ClamWorkerCleanupException(operationFailure is null ? cleanupFailure :
+                    new AggregateException(operationFailure, cleanupFailure));
+        }
+    }
+
     private static DisposalTransferGate<ReaderSlot> ReserveReaderSlot(
         SemaphoreSlim slots, CancellationToken cancellationToken)
     {

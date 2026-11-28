@@ -19,6 +19,7 @@
       <ComboBox x:Name="EngineBox" SelectedIndex="0" Margin="0,3,0,9" SelectionChanged="EngineBox_SelectionChanged">
         <ComboBoxItem Content="Demo SHA-256 Hash (default)" />
         <ComboBoxItem Content="ClamAV (optional; locally installed)" />
+        <ComboBoxItem Content="ClamAV supervised Worker (preview)" />
       </ComboBox>
       <TextBlock Text="Hash demo signature database (JSON; only used for Hash)" />
       <DockPanel Margin="0,3,0,12">

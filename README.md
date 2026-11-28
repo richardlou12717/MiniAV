@@ -33,3 +33,16 @@ WPF 提供可选文件数、单文件 MiB 和扫描秒数限制；留空表示�
 - 默认不上传文件或路径；不自动将扫描日志落盘。
 - M3 将先设计可选外部 ClamAV 进程接口、安全参数、取消/超时与特征更新策略；不是现有功能。
 - 项目架构、安全模型、路线图分别参见 `docs/02_ARCHITECTURE.md`、`docs/03_SECURITY_MODEL.md`、`docs/04_ROADMAP.md`。
+
+### Supervised ClamAV Worker (Windows x64 preview)
+
+Build an opt-in preview with the .NET 10 SDK. Choose a new output directory.
+
+```powershell
+.\scripts\build-clamav-preview.ps1 -OutputDirectory .\artifacts\clamav-preview
+.\artifacts\clamav-preview\MiniAV.Cli\MiniAV.Cli.exe --path .\README.md --engine clamav-preview --clamav-exe 'C:\Program Files\ClamAV\clamscan.exe'
+```
+
+The WPF package offers **ClamAV supervised Worker (preview)** in the engine selector. Keep the included `ClamAV.Worker` directory beside the app, and supply a locally installed ClamAV with current signatures. The framework-dependent package requires the .NET 10 Desktop Runtime.
+
+The preview starts one Worker per file and accepts its bounded result only after confirmed process and Job cleanup. Unconfirmed cleanup produces an incomplete scan and disables further launches in that supervisor instance. Windows may fail to confirm teardown after an ambiguous Job-handle close or an uninterruptible kernel I/O operation. The preview does not provide a security sandbox.

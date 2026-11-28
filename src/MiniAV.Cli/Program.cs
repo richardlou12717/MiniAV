@@ -6,7 +6,7 @@ using MiniAV.Engines.ClamAV;
 // Backward compatible: --path <target> --db <demo.json> defaults to demo hash.
 // ClamAV is strictly opt-in: --engine clamav --clamav-exe <absolute clamscan.exe>
 // Optional: --clamav-db <absolute database directory>. No implicit downloads.
-const string usage = "Usage: MiniAV.Cli --path <file-or-dir> [--engine hash --db <demo-signatures.json> | --engine clamav --clamav-exe <absolute-clamscan.exe> [--clamav-db <absolute-directory>]]";
+const string usage = "Usage: MiniAV.Cli --path <file-or-dir> [--engine hash --db <demo-signatures.json> | --engine clamav|clamav-preview --clamav-exe <absolute-clamscan.exe> [--clamav-db <absolute-directory>]]";
 if (args.Length == 0 || args.Length % 2 != 0)
 {
     Console.Error.WriteLine(usage);
@@ -59,7 +59,7 @@ if (kind == "hash")
         return 2;
     }
 }
-else if (kind == "clamav")
+else if (kind is "clamav" or "clamav-preview")
 {
     if (!options.TryGetValue("--clamav-exe", out var executable) || options.ContainsKey("--db"))
     {
@@ -68,7 +68,10 @@ else if (kind == "clamav")
     }
     try
     {
-        engine = new ClamAvScanEngine(executable, options.GetValueOrDefault("--clamav-db"));
+        var database = options.GetValueOrDefault("--clamav-db");
+        engine = kind == "clamav-preview"
+            ? new SupervisedClamAvScanEngine(SupervisedClamAvScanEngine.BundledWorkerPath, executable, database)
+            : new ClamAvScanEngine(executable, database);
     }
     catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException)
     {

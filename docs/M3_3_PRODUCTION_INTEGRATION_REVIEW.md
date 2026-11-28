@@ -2,6 +2,10 @@
 
 Date: 2026-10-20. Scope: isolated `WindowsSuspendedLauncher`, `ClamJob`, `ClamProcessRunner`, `ClamAvScanEngine`. **Review only: production runner unchanged, PR #3 Draft.**
 
+## M3.3 Opt-in Windows preview integration — 2026-11-28 (WINDOWS PENDING)
+- The approved preview adds a separately publishable `MiniAV.ClamAV.Worker`, bounded versioned results, and explicit CLI/WPF selection. The supervisor launches the Worker suspended with no inherited pipe handles, assigns its Job before resume, confirms quiescence and handle cleanup, and disables its instance after unconfirmed cleanup.
+- `scripts/build-clamav-preview.ps1` produces separate CLI and WPF x64 directories with bundled Workers. Package-level smoke, failure behavior and WPF lifecycle verification remain release gates. The shipping default Runner still uses its existing path.
+
 ## M3.3 Release decision — 2026-11-28
 - [Windows CI run 816](https://github.com/richardlou12717/MiniAV/actions/runs/46184578972) passed on `33dcc1a`: CLI/WPF builds, existing regressions, and the new required CI step for cancellation with a descendant, bounded result protocol, pending-read Worker reap and deferred reader capacity. Installed-database harmless smoke passed locally on `15d1017`.
 - The supervised Worker is hosted by the regression project. The five-byte result is feasibility evidence, and there is no packaged Worker or CLI/WPF integration to release. PR #3 remains Draft and the shipping Runner uses its existing path.

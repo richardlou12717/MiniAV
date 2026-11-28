@@ -3,6 +3,18 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using MiniAV.Engines.ClamAV;
 
+if (args is ["--native-worker-preview-test"])
+{
+    await ClamWorkerPreviewRegression.RunAsync();
+    return;
+}
+
+if (args is ["--scan", var mockResult, _, var mockTarget, _, _])
+{
+    Environment.ExitCode = await ClamWorkerPreviewRegression.RunFakeWorkerAsync(mockResult, mockTarget);
+    return;
+}
+
 if (args.Length > 0 && args[0] == "--native-supervised-real-clam-test")
 {
     if (args.Length < 2 || args.Length > 3)

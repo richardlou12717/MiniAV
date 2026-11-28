@@ -2,12 +2,17 @@
 
 Date: 2026-10-20. Scope: isolated `WindowsSuspendedLauncher`, `ClamJob`, `ClamProcessRunner`, `ClamAvScanEngine`. **Review only: production runner unchanged, PR #3 Draft.**
 
+## M3.3 Windows x64 prerelease published — 2026-11-28
+- User approved publication of [m3-clamav-preview.1](https://github.com/richardlou12717/MiniAV/releases/tag/m3-clamav-preview.1). The tag resolves to the Windows CI-tested commit `d5c0f5c`.
+- [Windows x64 ZIP](https://github.com/richardlou12717/MiniAV/releases/download/m3-clamav-preview.1/MiniAV-ClamAV-Preview-win-x64-07f3ef6.zip) was re-downloaded from the published release and its SHA-256 matched `04a5ee70feed506a65c7beb3d3fb73c0dc57afb79b2c072661af78b40ccbd149`.
+- PR #3 remains Draft. The release is an opt-in preview; the existing default Runner and the main branch are outside this publication.
+
 ## M3.3 Opt-in Windows preview integration — 2026-11-28 (WINDOWS PREVIEW ACCEPTED)
 - Built framework-dependent Windows x64 CLI, WPF and Worker packages from `07f3ef6`. The packaged CLI returned `NoMatch` and exit 0 for a harmless file using the installed ClamAV database. Local WPF acceptance covered cancelling an active Worker, restarting a scan to completion, and closing during a scan while waiting for Worker exit.
 - The preview failure regression on `3810217` passed: valid packet accepted; abnormal exit, truncated packet and oversized packet rejected; filesystem cleanup failure blocked subsequent launches on the same supervisor. The full Windows smoke and regression suite and all five configured supervisor checks also passed locally on 3810217. Both app packages built and their bundled Worker executables were verified. [Windows CI](https://github.com/richardlou12717/MiniAV/actions/runs/46186530358) passed on `d5c0f5c`, including the standard regressions, five supervisor checks and CLI/WPF package builds.
-- Local ZIP generated and checked for both app executables and their paired Worker. SHA-256 `04A5EE70FEED506A65C7BEB3D3FB73C0DC57AFB79B2C072661AF78B40CCBD149`. No publication performed.
+- Local ZIP generated and checked for both app executables and their paired Worker. SHA-256 `04A5EE70FEED506A65C7BEB3D3FB73C0DC57AFB79B2C072661AF78B40CCBD149`. This archive was subsequently published as described above.
 - The approved preview adds a separately publishable `MiniAV.ClamAV.Worker`, bounded versioned results, and explicit CLI/WPF selection. The supervisor launches the Worker suspended with no inherited pipe handles, assigns its Job before resume, confirms quiescence and handle cleanup, and disables its instance after unconfirmed cleanup.
-- `scripts/build-clamav-preview.ps1` produces separate CLI and WPF x64 directories with bundled Workers. The approved opt-in Windows x64 preview has passed the local and hosted acceptance gates. The archive is ready for an explicitly authorized preview publication. The shipping default Runner still uses its existing path.
+- `scripts/build-clamav-preview.ps1` produces separate CLI and WPF x64 directories with bundled Workers. The approved opt-in Windows x64 preview has passed the local and hosted acceptance gates. The archive was subsequently published with the user's approval. The shipping default Runner still uses its existing path.
 
 ## M3.3 Release decision — 2026-11-28
 - [Windows CI run 816](https://github.com/richardlou12717/MiniAV/actions/runs/46184578972) passed on `33dcc1a`: CLI/WPF builds, existing regressions, and the new required CI step for cancellation with a descendant, bounded result protocol, pending-read Worker reap and deferred reader capacity. Installed-database harmless smoke passed locally on `15d1017`.

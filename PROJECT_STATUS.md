@@ -3,9 +3,11 @@
 Last updated: 2026-11-28
 Status: **M0–M2 stable; M4.1 in development on a separate branch.**
 
-## M4.1 WPF integration — 2026-11-28 (WINDOWS PENDING)
+## M4.1 Windows x64 preview candidate — 2026-11-28 (ACCEPTED)
 - Added an explicit Custom SHA-256 selection and a rule manager for editing, enabling, disabling, deletion, import and export. Both interfaces use the same store and the same report-only hash scan implementation.
-- Windows packaged CLI and WPF acceptance, hosted CI and candidate archive verification remain pending.
+- Packaged CLI and local WPF acceptance passed on `5ac8dfa`. WPF covered default/custom mode switching, rejecting an invalid digest, adding/editing/disabling/enabling, disabled no-match, enabled match, and unchanged file hash. CLI package independently passed adding and scanning a harmless fixture.
+- [Windows CI](https://github.com/richardlou12717/MiniAV/actions/runs/46190999447) passed builds, CLI/Core regressions, and both package builds.
+- Candidate ZIP `MiniAV-M4.1-SHA256-Preview-win-x64-5ac8dfa.zip` is ready locally. SHA-256 `AE4FC94FB6F2268E44346233C26FD51C4BEFF783764F96AC75145A523612FCD9`. This is a separate release candidate based on stable main, with M3 continuing on its own prerelease. Publication awaits explicit approval.
 
 ## M4.1 CLI rule management and backup — 2026-11-28 (WINDOWS PASS)
 - Local Windows and [Windows CI](https://github.com/richardlou12717/MiniAV/actions/runs/46190500104) passed on `9315b1f`. The new tests cover edit and delete, export without overwrite, merging with enabled state preserved, and byte-for-byte rollback on conflicting or malformed input.

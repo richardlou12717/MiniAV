@@ -83,4 +83,4 @@ Status: **M0–M2 stable; the agreed M4.1/M4.2 scope is accepted on its separate
 - Never commit personal files, malware samples, secrets, private scan logs, or quarantine content.
 
 ## Next-session starter
-"继续 MiniAV 项目。GitHub 仓库 richardlou12717/MiniAV；请先读取 main 的 PROJECT_STATUS.md，再读取必要架构文档与代码，从 M3 的 ClamAV 独立进程适配器方案开始。"
+"Continue MiniAV in the GitHub repository `richardlou12717/MiniAV`. Read `PROJECT_STATUS.md` on `main`, then the relevant architecture documents and code. Start with the M3 out-of-process ClamAV adapter design."

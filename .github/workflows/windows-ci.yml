@@ -17,3 +17,17 @@ jobs:
       - name: Smoke and regression tests
         shell: pwsh
         run: ./scripts/regression-test.ps1
+      - name: M3 isolated supervisor release checks
+        shell: pwsh
+        run: |
+          $project = './tests/MiniAV.ClamAV.Regression'
+          $tests = @(
+            '--native-isolated-result-cancellation-test',
+            '--native-isolated-result-protocol-test',
+            '--native-isolated-reader-supervisor-test',
+            '--native-forced-reader-join-test'
+          )
+          foreach ($test in $tests) {
+            dotnet run --no-build --project $project --configuration Release -- $test
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }

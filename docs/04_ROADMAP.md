@@ -1,13 +1,13 @@
-# MiniAV 路线图
+# MiniAV Roadmap
 
-| 里程碑 | 交付物 | 状态 |
+| Milestone | Deliverables | Status |
 |---|---|---|
-| M0 | 项目结构、文档、只读 CLI 原型 | 已提交，未编译验证 |
-| M1 | Windows 构建、扫描、退出码、冒烟测试 | 待验证 |
-| M1.1 | Core/Engine 分层、单元测试、错误与取消 | 待开发 |
-| M2 | WPF GUI、日志、进度与取消 | 待开发 |
-| M2.1 | 安全隔离和可逆恢复 | 待开发 |
-| M3 | 可选 ClamAV 集成、签名更新 | 待开发 |
-| M4 | 并发、增量缓存、性能优化 | 待开发 |
+| M0 | Project structure, documentation, and read-only CLI prototype | Committed, build verification pending |
+| M1 | Windows build, scanning, exit codes, and smoke tests | Pending verification |
+| M1.1 | Core and engine layers, unit tests, errors, and cancellation | Planned |
+| M2 | WPF GUI, logs, progress, and cancellation | Planned |
+| M2.1 | Safe quarantine and reversible recovery | Planned |
+| M3 | Optional ClamAV integration and signature updates | Planned |
+| M4 | Concurrency, incremental caching, and performance improvements | Planned |
 
-第一优先：在 Windows 11 + .NET 10 SDK 执行构建与冒烟测试。
+First priority: build and run the smoke tests on Windows 11 with the .NET 10 SDK.

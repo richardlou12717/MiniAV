@@ -1,9 +1,9 @@
-# 架构决策（ADR）
+# Architecture Decision Records
 
-- ADR-001：混合检测引擎，自研 SHA-256 + 可选外部成熟引擎（接受）
-- ADR-002：C#/.NET 10 CLI，后续 WPF GUI（接受）
-- ADR-003：早期不引入内核驱动及系统实时防护（接受）
-- ADR-004：只读扫描与威胁处置解耦（接受）
-- ADR-005：ClamAV 采用独立进程适配，须复核许可（暂定）
-- ADR-006：优先支持 Windows 11；Windows 10 支持范围另议（待决）
-- ADR-007：GitHub 私有仓库是项目源代码和文档的权威版本（接受）
+- ADR-001 (Accepted). Use a hybrid detection engine with in-house SHA-256 matching and an optional established external engine.
+- ADR-002 (Accepted). Use C# and .NET 10, starting with a CLI and adding a WPF GUI later.
+- ADR-003 (Accepted). Keep kernel drivers and system-wide real-time protection out of the early milestones.
+- ADR-004 (Accepted). Separate read-only scanning from threat remediation.
+- ADR-005 (Provisional). Run ClamAV through a separate-process adapter and review licensing.
+- ADR-006 (Open). Prioritize Windows 11. Consider Windows 10 support separately.
+- ADR-007 (Accepted). Use the GitHub repository as the authoritative source of code and documentation. The original decision was made when the repository was private.

@@ -1,18 +1,19 @@
-# 安全边界与威胁模型
+# Security Boundaries and Threat Model
 
-资产：用户文件、系统稳定性、文件路径隐私、隔离区完整性和检测准确性。
+Protected assets include user files, system stability, file-path privacy, quarantine integrity, and detection accuracy.
 
-不可信输入：文件内容及属性、重解析点、签名库、外部引擎响应。
+Untrusted inputs include file contents and attributes, reparse points, signature databases, and external engine responses.
 
-主要风险：
-1. 误报/误删：初期只读；隔离需用户确认、恢复及审计。
-2. 路径循环/越界：不跟随重解析点，防范 symlink/junction。
-3. TOCTOU：扫描与处置之间文件可能变化，处置前需重新校验。
-4. 解析漏洞：早期只流式哈希，不执行样本或解包。
-5. 签名污染：正式库需来源、真实性验证、版本及回滚。
-6. 隐私：默认不传输内容与文件路径。
-7. 扫描失败：Error/Skipped 不等于 NoMatch。
-8. 引擎失效：明确标记 EngineUnavailable。
-9. 与 Defender 共存：不关闭系统保护。
+## Main risks
 
-正式杀毒能力、隔离、自动更新和安装包签名均为上线前阻断项。
+1. **False positives and accidental deletion.** Start with read-only scanning. Quarantine requires user confirmation, recovery support, and auditing.
+2. **Traversal loops and path escapes.** Skip reparse points, including symbolic links and junctions.
+3. **Time-of-check/time-of-use races.** Files may change between scanning and remediation. Revalidate them before taking action.
+4. **Parser vulnerabilities.** The initial engine uses streaming hashes and leaves sample execution and archive extraction outside its scope.
+5. **Signature poisoning.** Production databases require known sources, authenticity checks, version tracking, and rollback.
+6. **Privacy.** Keep content and file paths local by default.
+7. **Incomplete scans.** Report Error and Skipped separately from NoMatch.
+8. **Engine failure.** Report EngineUnavailable explicitly.
+9. **Microsoft Defender coexistence.** Keep system protection enabled.
+
+Production malware detection, quarantine, automatic updates, and installer signing are release prerequisites for a production antivirus product.

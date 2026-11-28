@@ -13,7 +13,7 @@ public static class CustomSignatureStore
     private const int FormatVersion = 1;
     private const int MaxRules = 1000;
     private const int MaxBytes = 1024 * 1024;
-    internal const string MatchCategory = "Custom Signature Match";
+    public const string MatchCategory = "Custom Signature Match";
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,

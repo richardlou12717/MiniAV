@@ -3,14 +3,18 @@
 Last updated: 2026-11-28
 Status: **M0–M2 stable; M4.1 in development on a separate branch.**
 
+## M4.1 WPF integration — 2026-11-28 (WINDOWS PENDING)
+- Added an explicit Custom SHA-256 selection and a rule manager for editing, enabling, disabling, deletion, import and export. Both interfaces use the same store and the same report-only hash scan implementation.
+- Windows packaged CLI and WPF acceptance, hosted CI and candidate archive verification remain pending.
+
 ## M4.1 CLI rule management and backup — 2026-11-28 (WINDOWS PASS)
 - Local Windows and [Windows CI](https://github.com/richardlou12717/MiniAV/actions/runs/46190500104) passed on `9315b1f`. The new tests cover edit and delete, export without overwrite, merging with enabled state preserved, and byte-for-byte rollback on conflicting or malformed input.
 - Added metadata and digest editing, rule deletion, strict merge import and non-overwriting export of the custom database. Reads remain snapshot-based; writes are serialized and committed through a same-directory replacement.
-- WPF rule management remains the next M4.1 slice. The scan itself remains report-only.
+- WPF rule management is tracked above. The scan itself remains report-only.
 
 ## M4.1 CLI first slice — 2026-11-28
 - Add and list user-managed SHA-256 rules, toggle enabled state, and scan against a separate custom database. Hits report the enabled rule ID as a Custom Signature Match. The demo engine entry point keeps its existing behavior.
-- Local Windows regression and [Windows CI](https://github.com/richardlou12717/MiniAV/actions/runs/46190093604) passed on `744c14d`, including storage round-trip, toggling enabled state, duplicate/invalid inputs, match/no-match and unchanged file digest. WPF management remains follow-up M4.1 work. Hex patterns and YARA remain later proposals.
+- Local Windows regression and [Windows CI](https://github.com/richardlou12717/MiniAV/actions/runs/46190093604) passed on `744c14d`, including storage round-trip, toggling enabled state, duplicate/invalid inputs, match/no-match and unchanged file digest. WPF management is tracked above. Hex patterns and YARA remain later proposals.
 
 ## Source of truth and branches
 - Private GitHub repository: https://github.com/richardlou12717/MiniAV

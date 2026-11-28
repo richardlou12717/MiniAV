@@ -4,8 +4,8 @@
         Title="MiniAV — Read-only Scanner" Height="650" Width="860" MinHeight="520" MinWidth="600">
   <DockPanel Margin="16">
     <StackPanel DockPanel.Dock="Top">
-      <TextBlock Text="MiniAV — On-demand demo scanner" FontSize="21" FontWeight="SemiBold" />
-      <TextBlock Text="Demo SHA-256 signatures only. NO_MATCH does not mean safe. Files are never changed."
+      <TextBlock Text="MiniAV — On-demand scanner" FontSize="21" FontWeight="SemiBold" />
+      <TextBlock Text="SHA-256 matches are report-only. NO_MATCH does not establish that a file is safe."
                  Margin="0,5,0,14" TextWrapping="Wrap" />
       <TextBlock Text="File or directory" />
       <DockPanel Margin="0,3,0,9">
@@ -15,9 +15,19 @@
         </StackPanel>
         <TextBox x:Name="TargetBox" />
       </DockPanel>
+      <TextBlock Text="Signature set" />
+      <ComboBox x:Name="SignatureSetBox" SelectedIndex="0" Width="245" HorizontalAlignment="Left"
+                Margin="0,3,0,9" SelectionChanged="SignatureSet_Changed">
+        <ComboBoxItem Content="Demo SHA-256 (default)" />
+        <ComboBoxItem Content="Custom SHA-256" />
+      </ComboBox>
       <TextBlock Text="Signature database (JSON)" />
       <DockPanel Margin="0,3,0,12">
-        <Button x:Name="BrowseDatabaseButton" Content="Browse..." Width="85" DockPanel.Dock="Right" Margin="8,0,0,0" Click="BrowseDatabase_Click" />
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0">
+          <Button x:Name="ManageRulesButton" Content="Manage rules..." Width="110" Margin="0,0,6,0"
+                  IsEnabled="False" Click="ManageRules_Click" />
+          <Button x:Name="BrowseDatabaseButton" Content="Browse..." Width="85" Click="BrowseDatabase_Click" />
+        </StackPanel>
         <TextBox x:Name="DatabaseBox" />
       </DockPanel>
       <TextBlock Text="Optional limits (leave blank for unlimited)" Margin="0,0,0,4" />

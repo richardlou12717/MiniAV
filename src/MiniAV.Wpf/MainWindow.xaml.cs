@@ -12,6 +12,17 @@ namespace MiniAV.Wpf;
 public partial class MainWindow : Window
 {
     private CancellationTokenSource? scanCancellation;
+    private bool customDatabaseSelected;
+    private string demoDatabasePath = DefaultDemoDatabasePath();
+
+    private static string DefaultDemoDatabasePath()
+    {
+        var bundled = Path.Combine(AppContext.BaseDirectory, "signatures", "demo-hashes.json");
+        return File.Exists(bundled) ? bundled :
+            Path.Combine(Environment.CurrentDirectory, "signatures", "demo-hashes.json");
+    }
+    private string customDatabasePath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MiniAV.custom-signatures.json");
     private readonly ScanCloseGate closeGate = new();
     private int processed, matched, noMatch, skipped, errors;
     private readonly BlockingCollection<ScanResult> pendingResults = new(new ConcurrentQueue<ScanResult>(), 2000);
@@ -37,6 +48,8 @@ public partial class MainWindow : Window
             }
             var label = result.Status switch
             {
+                ScanStatus.Matched when result.Category == CustomSignatureStore.MatchCategory =>
+                    $"Custom Signature Match [{result.SignatureId}]",
                 ScanStatus.Matched => $"MATCHED [{result.SignatureId}]",
                 ScanStatus.NoMatch => "NO_MATCH",
                 ScanStatus.Skipped => "SKIPPED",
@@ -89,8 +102,41 @@ public partial class MainWindow : Window
 
     private void BrowseDatabase_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFileDialog { Title = "Choose demo signature database", Filter = "JSON files (*.json)|*.json|All files (*.*)|*.*" };
+        var dialog = new OpenFileDialog
+        {
+            Title = customDatabaseSelected ? "Choose custom signature database" : "Choose demo signature database",
+            Filter = "JSON files (*.json)|*.json|All files (*.*)|*.*"
+        };
         if (dialog.ShowDialog(this) == true) DatabaseBox.Text = dialog.FileName;
+    }
+
+    private void SignatureSet_Changed(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (DatabaseBox is null || ManageRulesButton is null) return;
+        var useCustom = SignatureSetBox.SelectedIndex == 1;
+        if (useCustom == customDatabaseSelected) return;
+        if (customDatabaseSelected)
+            customDatabasePath = DatabaseBox.Text;
+        else
+            demoDatabasePath = DatabaseBox.Text;
+
+        customDatabaseSelected = useCustom;
+        DatabaseBox.Text = useCustom ? customDatabasePath : demoDatabasePath;
+        ManageRulesButton.IsEnabled = useCustom;
+    }
+
+    private void ManageRules_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var path = Path.GetFullPath(DatabaseBox.Text.Trim());
+            new CustomSignatureWindow(path) { Owner = this }.ShowDialog();
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            MessageBox.Show(this, ex.Message, "Cannot open custom signature database",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     private void SaveLog_Click(object sender, RoutedEventArgs e)
@@ -119,7 +165,7 @@ public partial class MainWindow : Window
         };
         refreshTimer.Tick += (_, _) => FlushPendingResults();
         TargetBox.Text = Path.Combine(Environment.CurrentDirectory, "tests", "fixtures");
-        DatabaseBox.Text = Path.Combine(Environment.CurrentDirectory, "signatures", "demo-hashes.json");
+        DatabaseBox.Text = demoDatabasePath;
     }
 
     private async void Start_Click(object sender, RoutedEventArgs e)
@@ -162,8 +208,9 @@ public partial class MainWindow : Window
             MaxScanDuration: secondsValue is long seconds ? TimeSpan.FromSeconds(seconds) : null);
 
         HashScanEngine engine;
-        try { engine = HashScanEngine.Load(dbPath); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or NotSupportedException)
+        try { engine = customDatabaseSelected ? HashScanEngine.LoadCustom(dbPath) : HashScanEngine.Load(dbPath); }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
+            or System.Text.Json.JsonException or NotSupportedException or ArgumentException)
         {
             MessageBox.Show(this, ex.Message, "Cannot load signature database", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
@@ -183,6 +230,7 @@ public partial class MainWindow : Window
         CancelButton.IsEnabled = true;
         TargetBox.IsEnabled = false;
         DatabaseBox.IsEnabled = false;
+        SignatureSetBox.IsEnabled = ManageRulesButton.IsEnabled = false;
         MaxFilesBox.IsEnabled = MaxFileMiBBox.IsEnabled = MaxDurationBox.IsEnabled = false;
         BrowseFileButton.IsEnabled = BrowseFolderButton.IsEnabled = BrowseDatabaseButton.IsEnabled = false;
         BusyBar.Visibility = Visibility.Visible;
@@ -222,6 +270,8 @@ public partial class MainWindow : Window
             CancelButton.IsEnabled = false;
             TargetBox.IsEnabled = true;
             DatabaseBox.IsEnabled = true;
+            SignatureSetBox.IsEnabled = true;
+            ManageRulesButton.IsEnabled = customDatabaseSelected;
             MaxFilesBox.IsEnabled = MaxFileMiBBox.IsEnabled = MaxDurationBox.IsEnabled = true;
             BrowseFileButton.IsEnabled = BrowseFolderButton.IsEnabled = BrowseDatabaseButton.IsEnabled = true;
             SaveLogButton.IsEnabled = ResultsBox.Text.Length > 0;

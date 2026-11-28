@@ -53,7 +53,7 @@ The WPF interface supports optional limits for file count, file size (MiB), and 
 
 For design details, see the [architecture](docs/02_ARCHITECTURE.md), [security model](docs/03_SECURITY_MODEL.md), and [roadmap](docs/04_ROADMAP.md). The [project status](PROJECT_STATUS.md) documents the stable branch.
 
-## M4.1 Custom SHA-256 signatures (CLI preview)
+## M4.1 Custom SHA-256 signatures
 
 Create a separate custom database by adding a known SHA-256 digest. The first add creates the file in an existing, writable folder.
 
@@ -80,3 +80,17 @@ dotnet run --project $cli -- --custom-delete '.\my-signatures.json' personal-001
 ```
 
 Editing keeps the rule ID and enabled state. Omitted description and source values are preserved. Deleting a rule removes only its entry. Export writes a new file and refuses an existing destination. Import merges into the destination and rejects the whole batch if any rule is invalid or a rule ID or digest conflicts. Imported rules keep their enabled state and metadata.
+
+### WPF
+
+Choose **Custom SHA-256** under **Signature set**, then select a database or keep the default in your Local AppData folder. **Manage rules** opens the rule list and editor. Use **New rule** to start a rule, or select an existing entry to edit, enable, disable or delete it. Import and export use the same format and validation as the CLI. Return to the main window to scan. Matches appear as **Custom Signature Match** with the rule ID.
+
+### Windows x64 package
+
+Build the CLI and WPF folders with the .NET 10 SDK from the repository root:
+
+```powershell
+.\scripts\build-m4-preview.ps1 -OutputDirectory .\artifacts\m4-preview
+```
+
+The framework-dependent package requires the .NET 10 Desktop Runtime. Open `MiniAV.Wpf\MiniAV.Wpf.exe`, or run `MiniAV.Cli\MiniAV.Cli.exe` with the commands above in place of `dotnet run --project $cli --`. Keep each app's files together.

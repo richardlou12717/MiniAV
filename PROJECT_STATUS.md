@@ -4,6 +4,10 @@
 **Active milestone:** M3 — optional ClamAV out-of-process adapter; production native-launch hardening in progress.  
 **State:** M0/M1/M2 merged into stable `main`. M3 remains **unmerged** on `feature/m3-clamav-adapter`, [Draft PR #3](https://github.com/richardlou12717/MiniAV/pull/3) (confirmed open, draft, unmerged on 2026-10-19). **Do not merge without explicit user authorization.**
 
+## M3.3 Bound deferred overlapped reader ownership — 2026-11-28 (WINDOWS PENDING)
+- The isolated launcher reserves one of eight process-wide slots before creating overlapped pipes. If all slots are occupied it returns an I/O error before launch. A slot follows its reader owner and becomes available after terminal readers and resource disposal, including deferred disposal. This imposes a prototype concurrency ceiling of eight active or deferred owners.
+- The extended `--native-forced-reader-join-test` uses a single-slot gate to exercise rejection before process creation and recovery when a synthetic held reader completes. This limits accumulation under stalls, while indefinite kernel I/O and genuine first valid Job-close failure remain open release gates.
+
 ## M3.3 Completed scan with live Job descendant — 2026-11-28 (WINDOWS PASS)
 - Local Windows test passed on `d6e28fa` (exit 0): `M3.3 completed scan live descendant terminated before returning the result`.
 - Added the isolated `--native-completed-scan-descendant-test`. Its harmless worker inherits no output handles. The test checks that the worker is live at the first Job accounting query, that explicit Job termination reaps it with the expected exit code, and that the scanner's output and exit code still reach the caller.

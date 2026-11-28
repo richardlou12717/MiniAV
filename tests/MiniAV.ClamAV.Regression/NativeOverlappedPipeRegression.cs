@@ -300,6 +300,7 @@ internal static class NativeOverlappedPipeRegression
         if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
         var exe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),
             "WindowsPowerShell", "v1.0", "powershell.exe");
+        using var readerSlots = new SemaphoreSlim(1, 1);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var ownerObserved = new TaskCompletionSource<DeferredReaderCleanup>(
             TaskCreationOptions.RunContinuationsAsynchronously);
@@ -315,20 +316,41 @@ internal static class NativeOverlappedPipeRegression
                     cancellation.Token, useOverlappedOutputPipes: true,
                     holdStdoutCompletionTestHook: () => release.Task,
                     readerJoinTimeoutTestOverride: TimeSpan.FromMilliseconds(150),
-                    deferredOwnerTestHook: owner => ownerObserved.TrySetResult(owner))
+                    deferredOwnerTestHook: owner => ownerObserved.TrySetResult(owner),
+                    overlappedReaderSlotsTestOverride: readerSlots)
                     .WaitAsync(TimeSpan.FromSeconds(15));
                 throw new Exception("Forced reader join timeout unexpectedly succeeded.");
             }
-            catch (IOException ex) when (ex.Message.Contains("deferred", StringComparison.Ordinal)) { }
+            catch (AggregateException ex) when (ex.InnerExceptions.Count == 2 &&
+                ex.InnerExceptions[0] is OperationCanceledException &&
+                ex.InnerExceptions[1] is IOException join &&
+                join.Message.Contains("deferred", StringComparison.Ordinal)) { }
             var owner = await ownerObserved.Task.WaitAsync(TimeSpan.FromSeconds(2));
             if (!owner.WasDeferred || owner.ResourcesDisposed)
                 throw new Exception("Real launcher disposed owned streams before held reader completion.");
             Console.WriteLine("M3.2 forced launcher join stage: retained resources confirmed");
+            var args = new[] { "-NoProfile", "-NonInteractive", "-Command", "exit 0" };
+            bool started = false;
+            try
+            {
+                await WindowsSuspendedLauncher.RunAsync(exe, args, null,
+                    768L * 1024 * 1024, 4096, TimeSpan.FromSeconds(10), CancellationToken.None,
+                    beforeResumeTestHook: _ => started = true, useOverlappedOutputPipes: true,
+                    overlappedReaderSlotsTestOverride: readerSlots);
+                throw new Exception("Exhausted reader capacity incorrectly admitted a launch.");
+            }
+            catch (IOException ex) when (ex.Message == "Native overlapped reader capacity exhausted.") { }
+            if (started) throw new Exception("A child was created despite exhausted capacity.");
+
             release.SetResult();
-            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-            while (!owner.ResourcesDisposed)
-                await Task.Delay(10, deadline.Token);
-            Console.WriteLine("M3.2 real launcher join timeout deferred cleanup passed");
+            var cleanupError = await owner.CleanupCompletion.WaitAsync(TimeSpan.FromSeconds(5));
+            if (cleanupError is not null) throw new Exception("Deferred cleanup failed.", cleanupError);
+            var result = await WindowsSuspendedLauncher.RunAsync(exe, args, null,
+                768L * 1024 * 1024, 4096, TimeSpan.FromSeconds(10), CancellationToken.None,
+                useOverlappedOutputPipes: true, overlappedReaderSlotsTestOverride: readerSlots);
+            if (result.ExitCode != 0 || readerSlots.CurrentCount != 1)
+                throw new Exception("Reader capacity was not restored after cleanup.");
+            Console.WriteLine("M3.3 native reader capacity retained and restored after deferred cleanup");
         }
         finally
         {

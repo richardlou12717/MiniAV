@@ -16,6 +16,15 @@ internal static class WindowsSuspendedLauncher
     private const uint UseStdHandles = 0x100;
     private const int HandleListAttribute = 0x00020002;
     private const uint WaitObject0 = 0, WaitTimeout = 258, WaitFailed = 0xFFFFFFFF;
+    private const int MaxOverlappedReaderOwners = 8;
+    private static readonly SemaphoreSlim OverlappedReaderSlots =
+        new(MaxOverlappedReaderOwners, MaxOverlappedReaderOwners);
+
+    private sealed class ReaderSlot(SemaphoreSlim slots) : IDisposable
+    {
+        public void Dispose() => slots.Release();
+    }
+
     internal sealed record Result(int ExitCode, string StandardOutput, string StandardError);
 
     internal static async Task<Result> RunAsync(string executable, IReadOnlyList<string> args,
@@ -31,7 +40,8 @@ internal static class WindowsSuspendedLauncher
         Action<DeferredReaderCleanup>? deferredOwnerTestHook = null,
         Action? afterJobCloseTestHook = null,
         Action<int>? afterResumeTestHook = null,
-        Action? beforeJobAccountingQueryTestHook = null)
+        Action? beforeJobAccountingQueryTestHook = null,
+        SemaphoreSlim? overlappedReaderSlotsTestOverride = null)
     {
         if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
         if (!Path.IsPathFullyQualified(executable) || !File.Exists(executable))
@@ -39,6 +49,9 @@ internal static class WindowsSuspendedLauncher
         if (maxCharsPerStream < 1 || timeout <= TimeSpan.Zero || jobMemoryLimitBytes <= 0)
             throw new ArgumentOutOfRangeException(nameof(maxCharsPerStream), "Invalid process limits.");
         cancellationToken.ThrowIfCancellationRequested();
+        using var readerSlot = useOverlappedOutputPipes
+            ? ReserveReaderSlot(overlappedReaderSlotsTestOverride ?? OverlappedReaderSlots, cancellationToken)
+            : null;
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(timeout);
         var token = deadline.Token;
@@ -191,6 +204,7 @@ internal static class WindowsSuspendedLauncher
                 if (stderr is not null) owned.Add(stderr);
                 if (asyncStdout is not null) owned.Add(asyncStdout);
                 if (asyncStderr is not null) owned.Add(asyncStderr);
+                if (readerSlot is not null) owned.Add(readerSlot.Value);
                 var owner = new DeferredReaderCleanup(owned, readers.ToArray());
                 Exception? jobCloseFailure = null;
                 Exception? readerJoinFailure = null;
@@ -260,6 +274,7 @@ internal static class WindowsSuspendedLauncher
                     stderrGuard?.Transfer();
                     asyncStdoutGuard?.Transfer();
                     asyncStderrGuard?.Transfer();
+                    readerSlot?.Transfer();
                 }
                 Exception? nativeCleanupFailure = null;
                 if (jobQuiescenceFailure is not null)
@@ -383,6 +398,14 @@ internal static class WindowsSuspendedLauncher
         }
         originalFailure?.Throw();
         throw new InvalidOperationException("Native launcher terminated without a result or exception.");
+    }
+
+    private static DisposalTransferGate<ReaderSlot> ReserveReaderSlot(
+        SemaphoreSlim slots, CancellationToken cancellationToken)
+    {
+        if (!slots.Wait(0, cancellationToken))
+            throw new IOException("Native overlapped reader capacity exhausted.");
+        return new DisposalTransferGate<ReaderSlot>(new ReaderSlot(slots));
     }
 
     // Observe zero active Job members while the handle is still owned. After a

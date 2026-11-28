@@ -43,7 +43,11 @@ public partial class CustomSignatureWindow : Window
         RuleIdBox.Text = rule?.Id ?? "";
         RuleIdBox.IsReadOnly = rule is not null;
         RuleNameBox.Text = rule?.Name ?? "";
-        DigestBox.Text = rule?.Sha256 ?? "";
+        RuleTypeBox.SelectedIndex = rule?.Pattern is not null ? 1 : 0;
+        RuleTypeBox.IsEnabled = rule is null;
+        DigestBox.Text = rule?.Value ?? "";
+        OffsetBox.Text = rule?.Offset?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "";
+        UpdatePatternControls();
         DescriptionBox.Text = rule?.Description ?? "";
         SourceBox.Text = rule?.Source ?? "";
         SaveRuleButton.Content = rule is null ? "Add rule" : "Save changes";
@@ -54,6 +58,17 @@ public partial class CustomSignatureWindow : Window
     private void Rules_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (RuleIdBox is not null) SetEditor(SelectedRule);
+    }
+
+    private void RuleType_Changed(object sender, SelectionChangedEventArgs e) => UpdatePatternControls();
+
+    private void UpdatePatternControls()
+    {
+        if (OffsetBox is null) return;
+        var pattern = RuleTypeBox.SelectedIndex == 1;
+        OffsetBox.IsEnabled = pattern;
+        ValueLabel.Content = pattern ? "_Hex pattern" : "_SHA-256";
+        DigestBox.ToolTip = pattern ? "Space-separated hex bytes, for example 4D ?? 41." : "64 hexadecimal characters.";
     }
 
     private void NewRule_Click(object sender, RoutedEventArgs e)
@@ -73,7 +88,17 @@ public partial class CustomSignatureWindow : Window
         var source = SourceBox.Text.Trim();
         RunOperation(() =>
         {
-            if (selected is null)
+            if (RuleTypeBox.SelectedIndex == 1)
+            {
+                var offsetText = OffsetBox.Text.Trim();
+                var offset = CustomSignatureStore.ParsePatternOffset(offsetText.Length == 0 ? "any" : offsetText);
+                if (selected is null)
+                    CustomSignatureStore.AddPattern(databasePath, id, digest, offset, name,
+                        description.Length == 0 ? null : description, source.Length == 0 ? null : source);
+                else
+                    CustomSignatureStore.UpdatePattern(databasePath, selected.Id, digest, offset, name, description, source);
+            }
+            else if (selected is null)
                 CustomSignatureStore.Add(databasePath, id, digest, name,
                     description.Length == 0 ? null : description, source.Length == 0 ? null : source);
             else

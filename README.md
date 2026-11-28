@@ -83,7 +83,7 @@ Editing keeps the rule ID and enabled state. Omitted description and source valu
 
 ### WPF
 
-Choose **Custom SHA-256** under **Signature set**, then select a database or keep the default in your Local AppData folder. **Manage rules** opens the rule list and editor. Use **New rule** to start a rule, or select an existing entry to edit, enable, disable or delete it. Import and export use the same format and validation as the CLI. Return to the main window to scan. Matches appear as **Custom Signature Match** with the rule ID.
+Choose **Custom signatures** under **Signature set**, then select a database or keep the default in your Local AppData folder. **Manage rules** opens the rule list and editor. Use **New rule** to start a rule, or select an existing entry to edit, enable, disable or delete it. Import and export use the same format and validation as the CLI. Return to the main window to scan. Matches appear as **Custom Signature Match** with the rule ID.
 
 ### Windows x64 package
 
@@ -94,3 +94,14 @@ Build the CLI and WPF folders with the .NET 10 SDK from the repository root:
 ```
 
 The framework-dependent package requires the .NET 10 Desktop Runtime. Open `MiniAV.Wpf\MiniAV.Wpf.exe`, or run `MiniAV.Cli\MiniAV.Cli.exe` with the commands above in place of `dotnet run --project $cli --`. Keep each app's files together.
+
+## M4.2 Custom byte patterns
+
+Choose **Byte pattern** when adding a rule in WPF. Enter 2–64 space-separated hexadecimal bytes, using `??` for a full-byte wildcard. At least two bytes must be fixed. Leave offset blank for a match anywhere or supply a zero-based decimal offset.
+
+```powershell
+dotnet run --project $cli -- --custom-add-pattern '.\my-signatures.json' pattern-001 '4D ?? 41 56' any 'My byte pattern'
+dotnet run --project $cli -- --custom-edit-pattern '.\my-signatures.json' pattern-001 '4D ?? 41 56' 128 'Fixed offset'
+```
+
+A database can contain both SHA-256 and byte-pattern rules. Older SHA-256-only databases remain readable. Saving patterns uses database format 2, which requires an M4.2-compatible application. With enabled patterns, the scanner examines at most 32 MiB per file and applies a finite work budget. Reaching either limit reports an incomplete scan. There are at most 32 pattern rules per database. SHA-256 matches take precedence; otherwise the first matching pattern in database order is reported. Broad patterns can match harmless files. All matches are report-only.

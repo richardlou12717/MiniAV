@@ -28,4 +28,4 @@ Make MiniAV a lightweight, transparent, user-customizable on-demand scanner alon
 - Benign common-pattern false-positive demonstrations; explicit Custom Signature Match UX; no automatic destructive actions.
 - Regression tests for rule import/export parsing, concurrent scans and signature version consistency.
 
-M4.2 binary patterns, optional YARA and signature authoring remain future proposals. This work does not alter M3 scope.
+M4.2 byte patterns are implemented in the M4 development branch. Optional YARA and signature authoring remain separately scoped proposals. This work does not alter M3 scope.

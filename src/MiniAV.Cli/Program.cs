@@ -8,6 +8,8 @@ const string usage = """
       MiniAV.Cli --path <file-or-dir> --custom-db <custom-signatures.json>
       MiniAV.Cli --custom-add <database> <id> <sha256> <name> [description] [source]
       MiniAV.Cli --custom-list <database>
+      MiniAV.Cli --custom-add-pattern <database> <id> "<hex pattern>" <offset|any> <name> [description] [source]
+      MiniAV.Cli --custom-edit-pattern <database> <id> "<hex pattern>" <offset|any> <name> [description] [source]
       MiniAV.Cli --custom-edit <database> <id> <sha256> <name> [description] [source]
       MiniAV.Cli --custom-delete <database> <id>
       MiniAV.Cli --custom-import <database> <source.json>
@@ -16,7 +18,8 @@ const string usage = """
     """;
 
 if (args.Length > 0 && args[0] is "--custom-add" or "--custom-list" or "--custom-enable" or "--custom-disable"
-    or "--custom-edit" or "--custom-delete" or "--custom-import" or "--custom-export")
+    or "--custom-edit" or "--custom-delete" or "--custom-import" or "--custom-export"
+    or "--custom-add-pattern" or "--custom-edit-pattern")
     return RunCustomCommand(args, usage);
 
 if (args.Length != 4 || args[0] != "--path" || args[2] is not ("--db" or "--custom-db"))
@@ -110,7 +113,9 @@ static int RunCustomCommand(string[] args, string usage)
             case "--custom-list" when args.Length == 2:
                 foreach (var rule in CustomSignatureStore.List(args[1]))
                 {
-                    Console.WriteLine($"{rule.Id} [{(rule.Enabled ? "enabled" : "disabled")}] {rule.Sha256} {rule.Name}");
+                    var value = rule.Pattern is null ? rule.Sha256 :
+                        $"{rule.Pattern} (offset={rule.Offset?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "any"})";
+                    Console.WriteLine($"{rule.Id} [{(rule.Enabled ? "enabled" : "disabled")}] {value} {rule.Name}");
                     if (!string.IsNullOrEmpty(rule.Description)) Console.WriteLine($"  Description: {rule.Description}");
                     if (!string.IsNullOrEmpty(rule.Source)) Console.WriteLine($"  Source: {rule.Source}");
                 }
@@ -124,6 +129,16 @@ static int RunCustomCommand(string[] args, string usage)
                 CustomSignatureStore.Update(args[1], args[2], args[3], args[4],
                     args.Length >= 6 ? args[5] : null, args.Length == 7 ? args[6] : null);
                 Console.WriteLine($"Updated custom SHA-256 rule {args[2]}.");
+                return 0;
+            case "--custom-add-pattern" or "--custom-edit-pattern" when args.Length is >= 6 and <= 8:
+                var offset = CustomSignatureStore.ParsePatternOffset(args[4]);
+                var description = args.Length >= 7 ? args[6] : null;
+                var source = args.Length == 8 ? args[7] : null;
+                if (args[0] == "--custom-add-pattern")
+                    CustomSignatureStore.AddPattern(args[1], args[2], args[3], offset, args[5], description, source);
+                else
+                    CustomSignatureStore.UpdatePattern(args[1], args[2], args[3], offset, args[5], description, source);
+                Console.WriteLine($"Saved custom byte-pattern rule {args[2]}.");
                 return 0;
             case "--custom-delete" when args.Length == 3:
                 CustomSignatureStore.Remove(args[1], args[2]);

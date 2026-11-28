@@ -5,12 +5,18 @@ using System.Text.Json.Serialization;
 namespace MiniAV.Engines.Hash;
 
 public sealed record CustomSignatureRule(
-    string Id, string Sha256, string Name, string? Description, string? Source,
-    [property: JsonRequired] bool Enabled, DateTimeOffset CreatedUtc, DateTimeOffset UpdatedUtc);
+    string Id, string? Sha256, string Name, string? Description, string? Source,
+    [property: JsonRequired] bool Enabled, DateTimeOffset CreatedUtc, DateTimeOffset UpdatedUtc,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Pattern = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? Offset = null)
+{
+    [JsonIgnore] public string Kind => Pattern is null ? "SHA-256" : "Byte pattern";
+    [JsonIgnore] public string Value => Pattern ?? Sha256 ?? "";
+}
 
 public static class CustomSignatureStore
 {
-    private const int FormatVersion = 1;
+    private const int HashFormat = 1, PatternFormat = 2, MaxPatterns = 32;
     private const int MaxRules = 1000;
     private const int MaxBytes = 1024 * 1024;
     public const string MatchCategory = "Custom Signature Match";
@@ -35,7 +41,7 @@ public static class CustomSignatureStore
         var rule = new CustomSignatureRule(id, sha256, name,
             description, source, true, now, now);
         ValidateRule(rule);
-        Edit(path, create: true, rules => rules.Add(rule with { Sha256 = rule.Sha256.ToUpperInvariant() }));
+        Edit(path, create: true, rules => rules.Add(rule with { Sha256 = sha256.ToUpperInvariant() }));
     }
 
     public static void SetEnabled(string path, string id, bool enabled)
@@ -58,17 +64,57 @@ public static class CustomSignatureStore
         {
             var index = FindRule(rules, id);
             var previous = rules[index];
+            if (previous.Pattern is not null) throw new InvalidDataException("Use the byte-pattern editor for this rule.");
             var rule = previous with
             {
                 Sha256 = sha256,
+                Pattern = null,
+                Offset = null,
                 Name = name,
                 Description = description is null ? previous.Description : WithoutEmpty(description),
                 Source = source is null ? previous.Source : WithoutEmpty(source)
             };
             ValidateRule(rule);
-            rule = rule with { Sha256 = rule.Sha256.ToUpperInvariant() };
+            rule = rule with { Sha256 = sha256.ToUpperInvariant() };
             if (rule != previous)
                 rules[index] = rule with { UpdatedUtc = UpdatedAt(previous) };
+        });
+    }
+
+    public static long? ParsePatternOffset(string text)
+    {
+        if (text.Equals("any", StringComparison.OrdinalIgnoreCase)) return null;
+        if (long.TryParse(text, System.Globalization.NumberStyles.None,
+            System.Globalization.CultureInfo.InvariantCulture, out var offset))
+            return offset;
+        throw new InvalidDataException("Use a zero-based decimal byte offset or 'any'.");
+    }
+
+    public static void AddPattern(string path, string id, string pattern, long? offset, string name,
+        string? description = null, string? source = null)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var rule = new CustomSignatureRule(id, null, name, description, source, true, now, now,
+            BinarySignaturePattern.Parse(pattern, offset).Canonical, offset);
+        Edit(path, create: true, rules => rules.Add(rule));
+    }
+
+    public static void UpdatePattern(string path, string id, string pattern, long? offset, string name,
+        string? description = null, string? source = null)
+    {
+        var canonical = BinarySignaturePattern.Parse(pattern, offset).Canonical;
+        Edit(path, create: false, rules =>
+        {
+            var index = FindRule(rules, id);
+            var old = rules[index];
+            if (old.Pattern is null) throw new InvalidDataException("Use the SHA-256 editor for this rule.");
+            var rule = old with
+            {
+                Pattern = canonical, Offset = offset, Name = name,
+                Description = description is null ? old.Description : WithoutEmpty(description),
+                Source = source is null ? old.Source : WithoutEmpty(source)
+            };
+            if (rule != old) rules[index] = rule with { UpdatedUtc = UpdatedAt(old) };
         });
     }
 
@@ -119,7 +165,7 @@ public static class CustomSignatureStore
 
     private static void Save(string path, IReadOnlyList<CustomSignatureRule> rules, bool overwrite)
     {
-        var bytes = JsonSerializer.SerializeToUtf8Bytes(new Database(FormatVersion, rules.ToList()), JsonOptions);
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(new Database(rules.Any(rule => rule.Pattern is not null) ? PatternFormat : HashFormat, rules.ToList()), JsonOptions);
         if (bytes.Length > MaxBytes)
             throw new InvalidDataException("The custom signature database exceeds 1 MiB.");
         var temporary = Path.Combine(Path.GetDirectoryName(path)!, $".miniav-{Guid.NewGuid():N}.tmp");
@@ -151,25 +197,39 @@ public static class CustomSignatureStore
             throw new InvalidDataException("The custom signature database exceeds 1 MiB.");
         var content = bytes.AsSpan(0, count);
         var database = JsonSerializer.Deserialize<Database>(content, JsonOptions);
-        if (database is null || database.FormatVersion != FormatVersion || database.Rules is null)
+        if (database is null || database.FormatVersion is not (HashFormat or PatternFormat) || database.Rules is null)
             throw new InvalidDataException("Unsupported or missing custom signature database format.");
         ValidateRules(database.Rules);
+        if (database.FormatVersion == HashFormat && database.Rules.Any(rule => rule.Pattern is not null))
+            throw new InvalidDataException("Byte patterns require format version 2.");
         var revision = Convert.ToHexString(SHA256.HashData(content))[..12];
-        return new Snapshot($"Custom SHA-256 v{FormatVersion} ({revision})", database.Rules.AsReadOnly());
+        var label = database.FormatVersion == HashFormat ? "Custom SHA-256" : "Custom signatures";
+        return new Snapshot($"{label} v{database.FormatVersion} ({revision})", database.Rules.AsReadOnly());
     }
 
-    private static void ValidateRules(List<CustomSignatureRule> rules)
+    private static BinarySignaturePattern? ValidateRules(List<CustomSignatureRule> rules)
     {
         if (rules.Count > MaxRules)
             throw new InvalidDataException("A custom signature database supports at most 1000 rules.");
 
         var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var hashes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var patterns = new HashSet<(string, long?)>();
         foreach (var rule in rules)
         {
-            ValidateRule(rule);
+            var pattern = ValidateRule(rule);
             if (!ids.Add(rule.Id)) throw new InvalidDataException($"Duplicate custom signature ID '{rule.Id}'.");
-            if (!hashes.Add(rule.Sha256)) throw new InvalidDataException("Duplicate custom SHA-256 digest.");
+            if (pattern is null)
+            {
+                if (!hashes.Add(rule.Sha256!)) throw new InvalidDataException("Duplicate custom SHA-256 digest.");
+            }
+            else
+            {
+                if (!patterns.Add((pattern.Canonical, rule.Offset)))
+                    throw new InvalidDataException("Duplicate custom byte pattern and offset.");
+                if (patterns.Count > MaxPatterns)
+                    throw new InvalidDataException($"A database supports at most {MaxPatterns} byte patterns.");
+            }
         }
     }
 
@@ -178,13 +238,21 @@ public static class CustomSignatureStore
         if (rule is null || string.IsNullOrEmpty(rule.Id) || rule.Id.Length > 64 ||
             !rule.Id.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_'))
             throw new InvalidDataException("Rule IDs need 1–64 ASCII letters, digits, periods, hyphens or underscores.");
-        if (rule.Sha256 is null || rule.Sha256.Length != 64 || !rule.Sha256.All(Uri.IsHexDigit))
-            throw new InvalidDataException("A custom SHA-256 digest needs exactly 64 hexadecimal characters.");
+        BinarySignaturePattern? pattern = null;
+        if (rule.Pattern is not null)
+        {
+            if (rule.Sha256 is not null) throw new InvalidDataException("A pattern cannot have a SHA-256 digest.");
+            pattern = BinarySignaturePattern.Parse(rule.Pattern, rule.Offset);
+        }
+        else if (rule.Offset is not null || rule.Sha256 is null ||
+            rule.Sha256.Length != 64 || !rule.Sha256.All(Uri.IsHexDigit))
+            throw new InvalidDataException("A custom SHA-256 digest needs exactly 64 hexadecimal characters and no offset.");
         if (string.IsNullOrWhiteSpace(rule.Name) || rule.Name.Length > 128 || rule.Name.Any(char.IsControl) ||
             rule.Description is { Length: > 512 } || rule.Description?.Any(char.IsControl) == true ||
             rule.Source is { Length: > 256 } || rule.Source?.Any(char.IsControl) == true)
             throw new InvalidDataException("Invalid custom signature name, description or source.");
         if (rule.CreatedUtc == default || rule.UpdatedUtc < rule.CreatedUtc)
             throw new InvalidDataException("Invalid custom signature timestamps.");
+        return pattern;
     }
 }

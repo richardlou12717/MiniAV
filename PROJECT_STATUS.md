@@ -3,6 +3,11 @@
 Last updated: 2026-11-28
 Status: **M0–M2 stable; M4.1 in development on a separate branch.**
 
+## M4.2 Bounded byte-pattern scanning — 2026-11-28 (WINDOWS PENDING)
+- Custom databases can contain SHA-256 digests and byte patterns. CLI and WPF support hex values, whole-byte wildcards and optional zero-based offsets. Pattern rules use format v2; hash-only v1 databases remain readable.
+- Scans use overlapping 128 KiB chunks, no more than 32 pattern rules, a 32 MiB file limit and a per-file matching-work limit. Limits report an incomplete scan. Matches remain report-only.
+- Optional YARA and sample-assisted authoring are deferred in the agreed M4 scope. Local development and acceptance precede any GitHub publication.
+
 ## M4.1 Windows x64 preview candidate — 2026-11-28 (ACCEPTED)
 - Added an explicit Custom SHA-256 selection and a rule manager for editing, enabling, disabling, deletion, import and export. Both interfaces use the same store and the same report-only hash scan implementation.
 - Packaged CLI and local WPF acceptance passed on `5ac8dfa`. WPF covered default/custom mode switching, rejecting an invalid digest, adding/editing/disabling/enabling, disabled no-match, enabled match, and unchanged file hash. CLI package independently passed adding and scanning a harmless fixture.

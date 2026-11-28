@@ -5,7 +5,7 @@
   <DockPanel Margin="16">
     <StackPanel DockPanel.Dock="Top">
       <TextBlock Text="MiniAV — On-demand scanner" FontSize="21" FontWeight="SemiBold" />
-      <TextBlock Text="SHA-256 matches are report-only. NO_MATCH does not establish that a file is safe."
+      <TextBlock Text="Signature matches are report-only. NO_MATCH does not establish that a file is safe."
                  Margin="0,5,0,14" TextWrapping="Wrap" />
       <TextBlock Text="File or directory" />
       <DockPanel Margin="0,3,0,9">
@@ -19,7 +19,7 @@
       <ComboBox x:Name="SignatureSetBox" SelectedIndex="0" Width="245" HorizontalAlignment="Left"
                 Margin="0,3,0,9" SelectionChanged="SignatureSet_Changed">
         <ComboBoxItem Content="Demo SHA-256 (default)" />
-        <ComboBoxItem Content="Custom SHA-256" />
+        <ComboBoxItem Content="Custom signatures" />
       </ComboBox>
       <TextBlock Text="Signature database (JSON)" />
       <DockPanel Margin="0,3,0,12">

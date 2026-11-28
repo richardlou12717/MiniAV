@@ -120,6 +120,47 @@ try {
         Invoke-Scan $ordinary $merged 0 'NO_MATCH' -DatabaseFlag '--custom-db'
         Write-Host 'M4.1 custom signature management regression passed'
 
+        $patterns = Join-Path $temp 'byte rules.json'
+        $patternArgument = '"' + $patterns + '"'
+        $boundary = Join-Path $temp ('harmless boundary ' + [char]0x6D4B + '.bin')
+        $bytes = New-Object byte[] (128 * 1024 + 8)
+        $offset = 128 * 1024 - 2
+        $bytes[$offset] = 0x4d
+        $bytes[$offset + 1] = 0x20
+        $bytes[$offset + 2] = 0x41
+        $bytes[$offset + 3] = 0x56
+        [IO.File]::WriteAllBytes($boundary, $bytes)
+        $boundaryDigest = (Get-FileHash -LiteralPath $boundary -Algorithm SHA256).Hash
+        Invoke-CheckedCli @('--custom-add-pattern', $patternArgument, 'InvalidPattern', '"?? ??"', 'any', 'Invalid') 2 'at least two fixed bytes'
+        Invoke-CheckedCli @('--custom-add-pattern', $patternArgument, 'InvalidOffset', '"4D 41"', '-1', 'Invalid') 2 'zero-based decimal byte offset'
+        Invoke-CheckedCli @('--custom-add-pattern', $patternArgument, 'Fixed', '"4d ?? 41 56"', '0', 'Fixed') 0 'Saved custom byte-pattern'
+        Invoke-Scan $boundary $patterns 0 'NO_MATCH' -DatabaseFlag '--custom-db'
+        Invoke-CheckedCli @('--custom-edit-pattern', $patternArgument, 'Fixed', '"4D ?? 41 56"', "$offset", 'Fixed') 0 'Saved custom byte-pattern'
+        Invoke-Scan $boundary $patterns 1 'MATCHED \[Fixed: Custom Signature Match\]' -DatabaseFlag '--custom-db'
+        Invoke-CheckedCli @('--custom-disable', $patternArgument, 'Fixed') 0 'Disabled custom'
+        Invoke-CheckedCli @('--custom-add-pattern', $patternArgument, 'Anywhere', '"?? 4D ?? 41 56"', 'any', 'Anywhere') 0 'Saved custom byte-pattern'
+        Invoke-CheckedCli @('--custom-add-pattern', $patternArgument, 'Duplicate', '"?? 4d  ?? 41 56"', 'any', 'Duplicate') 2 'Duplicate custom byte pattern'
+        Invoke-Scan $boundary $patterns 1 'MATCHED \[Anywhere: Custom Signature Match\]' -DatabaseFlag '--custom-db'
+        Invoke-CheckedCli @('--custom-add', $patternArgument, 'ExactHash', $boundaryDigest, 'Exact') 0 'Added custom SHA-256 rule'
+        Invoke-Scan $boundary $patterns 1 'MATCHED \[ExactHash: Custom Signature Match\]' -DatabaseFlag '--custom-db'
+        Invoke-Scan $ordinary $patterns 0 'NO_MATCH' -DatabaseFlag '--custom-db'
+
+        $oversized = Join-Path $temp 'oversized.bin'
+        $output = [IO.File]::Create($oversized)
+        try { $output.SetLength(32MB + 1) } finally { $output.Dispose() }
+        Invoke-Scan $oversized $patterns 3 'file size limit exceeded for custom byte-pattern scan' -DatabaseFlag '--custom-db'
+
+        $heavy = Join-Path $temp 'heavy.json'
+        $heavyArgument = '"' + $heavy + '"'
+        $heavyPattern = '"' + ('00 ' + ('?? ' * 62) + 'FF') + '"'
+        Invoke-CheckedCli @('--custom-add-pattern', $heavyArgument, 'Heavy', $heavyPattern, 'any', 'Heavy') 0 'Saved custom byte-pattern'
+        $repeated = Join-Path $temp 'repeated.bin'
+        $output = [IO.File]::Create($repeated)
+        try { $output.SetLength(3MB) } finally { $output.Dispose() }
+        Invoke-Scan $repeated $heavy 3 'byte-pattern work limit exceeded; scan incomplete' -DatabaseFlag '--custom-db'
+        if ((Get-FileHash -LiteralPath $boundary -Algorithm SHA256).Hash -ne $boundaryDigest) { throw 'Pattern scan modified the fixture.' }
+        Write-Host 'M4.2 custom byte-pattern regression passed'
+
         # A junction must be reported as SKIPPED, never traversed to outside content.
         $outside = Join-Path $temp 'outside'
         $inside = Join-Path $temp 'scan-root'

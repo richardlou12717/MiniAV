@@ -2,7 +2,8 @@
 
 Date: 2026-10-20. Scope: isolated `WindowsSuspendedLauncher`, `ClamJob`, `ClamProcessRunner`, `ClamAvScanEngine`. **Review only: production runner unchanged, PR #3 Draft.**
 
-## M3.3 Cancellation reaps the supervised Worker tree — 2026-11-28 (WINDOWS PENDING)
+## M3.3 Cancellation reaps the supervised Worker tree — 2026-11-28 (WINDOWS PASS)
+- Local Windows PASS on `54ab9d5` (exit 0) for the extended `--native-isolated-result-cancellation-test` and the affected `--native-completed-scan-descendant-test`.
 - The extended `--native-isolated-result-cancellation-test` verifies a live Worker and its live harmless descendant after result publication. It checks the descendant's tracked process handle and explicit Job termination exit code after cancellation, as well as zero Job members and rejection of the published packet.
 - [Windows CI run 810](https://github.com/richardlou12717/MiniAV/actions/runs/46182621672) passed for the prior cancellation change. Actual first valid Job close failure and truly uninterruptible kernel I/O remain release gates.
 

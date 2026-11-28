@@ -4,7 +4,8 @@
 **Active milestone:** M3 — optional ClamAV out-of-process adapter; production native-launch hardening in progress.  
 **State:** M0/M1/M2 merged into stable `main`. M3 remains **unmerged** on `feature/m3-clamav-adapter`, [Draft PR #3](https://github.com/richardlou12717/MiniAV/pull/3) (confirmed open, draft, unmerged on 2026-10-19). **Do not merge without explicit user authorization.**
 
-## M3.3 Cancellation reaps the supervised Worker tree — 2026-11-28 (WINDOWS PENDING)
+## M3.3 Cancellation reaps the supervised Worker tree — 2026-11-28 (WINDOWS PASS)
+- Local Windows PASS on `54ab9d5` (exit 0) for the extended `--native-isolated-result-cancellation-test` and the affected `--native-completed-scan-descendant-test`.
 - The extended `--native-isolated-result-cancellation-test` verifies a live Worker and its live harmless descendant after result publication. It checks the descendant's tracked process handle and explicit Job termination exit code after cancellation, as well as zero Job members and rejection of the published packet.
 - [Windows CI run 810](https://github.com/richardlou12717/MiniAV/actions/runs/46182621672) passed for the prior cancellation change. Actual first valid Job close failure and truly uninterruptible kernel I/O remain release gates.
 

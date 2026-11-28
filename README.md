@@ -69,3 +69,14 @@ dotnet run --project $cli -- --custom-disable '.\my-signatures.json' personal-00
 Use `--custom-enable` to enable the same rule again. `--custom-add` also accepts an optional description and optional source. Keep the database separate from the demo signatures. One digest and one ID per rule are allowed, with case-insensitive duplicate checks. The store supports up to 1,000 rules and a 1 MiB JSON file. A `.lock` sidecar coordinates concurrent writes.
 
 A **Custom Signature Match** reports that a file matches a user-entered digest. It is report-only and makes no malware determination. A scan reads a snapshot of enabled rules when it starts. Each summary includes a snapshot revision for reference.
+
+Manage and back up the custom database:
+
+```powershell
+dotnet run --project $cli -- --custom-edit '.\my-signatures.json' personal-001 $digest 'Renamed rule'
+dotnet run --project $cli -- --custom-export '.\my-signatures.json' '.\signature-backup.json'
+dotnet run --project $cli -- --custom-import '.\another-signatures.json' '.\signature-backup.json'
+dotnet run --project $cli -- --custom-delete '.\my-signatures.json' personal-001
+```
+
+Editing keeps the rule ID and enabled state. Omitted description and source values are preserved. Deleting a rule removes only its entry. Export writes a new file and refuses an existing destination. Import merges into the destination and rejects the whole batch if any rule is invalid or a rule ID or digest conflicts. Imported rules keep their enabled state and metadata.

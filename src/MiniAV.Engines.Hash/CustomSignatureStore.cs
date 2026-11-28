@@ -42,15 +42,65 @@ public static class CustomSignatureStore
     {
         Edit(path, create: false, rules =>
         {
-            var index = rules.FindIndex(rule => StringComparer.OrdinalIgnoreCase.Equals(rule.Id, id));
-            if (index < 0) throw new InvalidDataException($"Custom signature ID '{id}' was not found.");
+            var index = FindRule(rules, id);
             var rule = rules[index];
             if (rule.Enabled != enabled)
             {
-                var now = DateTimeOffset.UtcNow;
-                rules[index] = rule with { Enabled = enabled, UpdatedUtc = now > rule.UpdatedUtc ? now : rule.UpdatedUtc };
+                rules[index] = rule with { Enabled = enabled, UpdatedUtc = UpdatedAt(rule) };
             }
         });
+    }
+
+    public static void Update(string path, string id, string sha256, string name,
+        string? description = null, string? source = null)
+    {
+        Edit(path, create: false, rules =>
+        {
+            var index = FindRule(rules, id);
+            var previous = rules[index];
+            var rule = previous with
+            {
+                Sha256 = sha256,
+                Name = name,
+                Description = description is null ? previous.Description : WithoutEmpty(description),
+                Source = source is null ? previous.Source : WithoutEmpty(source)
+            };
+            ValidateRule(rule);
+            rule = rule with { Sha256 = rule.Sha256.ToUpperInvariant() };
+            if (rule != previous)
+                rules[index] = rule with { UpdatedUtc = UpdatedAt(previous) };
+        });
+    }
+
+    public static void Remove(string path, string id) =>
+        Edit(path, create: false, rules => rules.RemoveAt(FindRule(rules, id)));
+
+    public static int Import(string path, string sourcePath)
+    {
+        var incoming = Read(sourcePath).Rules;
+        Edit(path, create: true, rules => rules.AddRange(incoming));
+        return incoming.Count;
+    }
+
+    public static int Export(string path, string destinationPath)
+    {
+        var snapshot = Read(path);
+        Save(Path.GetFullPath(destinationPath), snapshot.Rules, overwrite: false);
+        return snapshot.Rules.Count;
+    }
+
+    private static string? WithoutEmpty(string value) => value.Length == 0 ? null : value;
+
+    private static int FindRule(List<CustomSignatureRule> rules, string id)
+    {
+        var index = rules.FindIndex(rule => StringComparer.OrdinalIgnoreCase.Equals(rule.Id, id));
+        return index >= 0 ? index : throw new InvalidDataException($"Custom signature ID '{id}' was not found.");
+    }
+
+    private static DateTimeOffset UpdatedAt(CustomSignatureRule rule)
+    {
+        var now = DateTimeOffset.UtcNow;
+        return now > rule.UpdatedUtc ? now : rule.UpdatedUtc;
     }
 
     private static void Edit(string path, bool create, Action<List<CustomSignatureRule>> edit)
@@ -64,21 +114,31 @@ public static class CustomSignatureStore
         catch (FileNotFoundException) when (create) { rules = []; }
         edit(rules);
         ValidateRules(rules);
+        Save(path, rules, overwrite: true);
+    }
 
-        var bytes = JsonSerializer.SerializeToUtf8Bytes(new Database(FormatVersion, rules), JsonOptions);
+    private static void Save(string path, IReadOnlyList<CustomSignatureRule> rules, bool overwrite)
+    {
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(new Database(FormatVersion, rules.ToList()), JsonOptions);
         if (bytes.Length > MaxBytes)
             throw new InvalidDataException("The custom signature database exceeds 1 MiB.");
         var temporary = Path.Combine(Path.GetDirectoryName(path)!, $".miniav-{Guid.NewGuid():N}.tmp");
+        var created = false;
         try
         {
             using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
+                created = true;
                 output.Write(bytes);
                 output.Flush(flushToDisk: true);
             }
-            File.Move(temporary, path, overwrite: true);
+            File.Move(temporary, path, overwrite);
+            created = false;
         }
-        finally { File.Delete(temporary); }
+        finally
+        {
+            if (created) File.Delete(temporary);
+        }
     }
 
     internal static Snapshot Read(string path)

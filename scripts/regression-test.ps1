@@ -81,6 +81,45 @@ try {
         if ((Get-FileHash -LiteralPath $ordinary -Algorithm SHA256).Hash -ne $ruleDigest) { throw 'Scan modified the fixture.' }
         Write-Host 'M4.1 custom SHA-256 CLI regression passed'
 
+        Invoke-CheckedCli @('--custom-edit', $customArgument, 'user-1', $otherDigest, '"Renamed fixture"') 0 'Updated custom SHA-256 rule'
+        Invoke-CheckedCli @('--custom-list', $customArgument) 0 '(?s)Renamed fixture.*Harmless sample.*Local source'
+        Invoke-Scan $ordinary $custom 0 'NO_MATCH' -DatabaseFlag '--custom-db'
+        Invoke-Scan $lfFile $custom 1 'MATCHED \[User-1: Custom Signature Match\]' -DatabaseFlag '--custom-db'
+        Invoke-CheckedCli @('--custom-disable', $customArgument, 'User-1') 0 'Disabled custom SHA-256 rule'
+
+        $exported = Join-Path $temp 'custom export.json'
+        $exportArgument = '"' + $exported + '"'
+        Invoke-CheckedCli @('--custom-export', $customArgument, $exportArgument) 0 'Exported 1 custom SHA-256 rules'
+        $exportDigest = (Get-FileHash -LiteralPath $exported -Algorithm SHA256).Hash
+        Invoke-CheckedCli @('--custom-export', $customArgument, $exportArgument) 2 'Custom signature database error'
+        if ((Get-FileHash -LiteralPath $exported -Algorithm SHA256).Hash -ne $exportDigest) { throw 'Export changed its existing destination.' }
+
+        $merged = Join-Path $temp 'merged.json'
+        $mergedArgument = '"' + $merged + '"'
+        Invoke-CheckedCli @('--custom-add', $mergedArgument, 'AlreadyThere', $ruleDigest, 'Existing') 0 'Added custom SHA-256 rule'
+        Invoke-CheckedCli @('--custom-import', $mergedArgument, $exportArgument) 0 'Imported 1 custom SHA-256 rules'
+        Invoke-CheckedCli @('--custom-list', $mergedArgument) 0 '(?s)AlreadyThere \[enabled\].*User-1 \[disabled\].*Renamed fixture'
+        Invoke-Scan $lfFile $merged 0 'NO_MATCH' -DatabaseFlag '--custom-db'
+        Invoke-Scan $ordinary $merged 1 'MATCHED \[AlreadyThere: Custom Signature Match\]' -DatabaseFlag '--custom-db'
+
+        $source = Join-Path $temp 'conflict.json'
+        $sourceArgument = '"' + $source + '"'
+        $thirdDigest = (Get-FileHash -LiteralPath $crlfFile -Algorithm SHA256).Hash
+        Invoke-CheckedCli @('--custom-add', $sourceArgument, 'NewRule', $thirdDigest, 'New') 0 'Added custom SHA-256 rule'
+        Invoke-CheckedCli @('--custom-add', $sourceArgument, 'Conflict', $ruleDigest, 'Conflict') 0 'Added custom SHA-256 rule'
+        $beforeImport = (Get-FileHash -LiteralPath $merged -Algorithm SHA256).Hash
+        Invoke-CheckedCli @('--custom-import', $mergedArgument, $sourceArgument) 2 'Duplicate custom SHA-256 digest'
+        if ((Get-FileHash -LiteralPath $merged -Algorithm SHA256).Hash -ne $beforeImport) { throw 'A conflicting import partly modified the destination.' }
+
+        $malformed = Join-Path $temp 'malformed.json'
+        [System.IO.File]::WriteAllText($malformed, '{"formatVersion":1,"formatVersion":1,"rules":[]}')
+        Invoke-CheckedCli @('--custom-import', $mergedArgument, ('"' + $malformed + '"')) 2 'Custom signature database error'
+        if ((Get-FileHash -LiteralPath $merged -Algorithm SHA256).Hash -ne $beforeImport) { throw 'A malformed import modified the destination.' }
+
+        Invoke-CheckedCli @('--custom-delete', $mergedArgument, 'AlreadyThere') 0 'Deleted custom SHA-256 rule'
+        Invoke-Scan $ordinary $merged 0 'NO_MATCH' -DatabaseFlag '--custom-db'
+        Write-Host 'M4.1 custom signature management regression passed'
+
         # A junction must be reported as SKIPPED, never traversed to outside content.
         $outside = Join-Path $temp 'outside'
         $inside = Join-Path $temp 'scan-root'

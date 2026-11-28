@@ -8,10 +8,15 @@ const string usage = """
       MiniAV.Cli --path <file-or-dir> --custom-db <custom-signatures.json>
       MiniAV.Cli --custom-add <database> <id> <sha256> <name> [description] [source]
       MiniAV.Cli --custom-list <database>
+      MiniAV.Cli --custom-edit <database> <id> <sha256> <name> [description] [source]
+      MiniAV.Cli --custom-delete <database> <id>
+      MiniAV.Cli --custom-import <database> <source.json>
+      MiniAV.Cli --custom-export <database> <new-destination.json>
       MiniAV.Cli --custom-enable|--custom-disable <database> <id>
     """;
 
-if (args.Length > 0 && args[0] is "--custom-add" or "--custom-list" or "--custom-enable" or "--custom-disable")
+if (args.Length > 0 && args[0] is "--custom-add" or "--custom-list" or "--custom-enable" or "--custom-disable"
+    or "--custom-edit" or "--custom-delete" or "--custom-import" or "--custom-export")
     return RunCustomCommand(args, usage);
 
 if (args.Length != 4 || args[0] != "--path" || args[2] is not ("--db" or "--custom-db"))
@@ -114,6 +119,21 @@ static int RunCustomCommand(string[] args, string usage)
                 var enable = args[0] == "--custom-enable";
                 CustomSignatureStore.SetEnabled(args[1], args[2], enable);
                 Console.WriteLine($"{(enable ? "Enabled" : "Disabled")} custom SHA-256 rule {args[2]}.");
+                return 0;
+            case "--custom-edit" when args.Length is >= 5 and <= 7:
+                CustomSignatureStore.Update(args[1], args[2], args[3], args[4],
+                    args.Length >= 6 ? args[5] : null, args.Length == 7 ? args[6] : null);
+                Console.WriteLine($"Updated custom SHA-256 rule {args[2]}.");
+                return 0;
+            case "--custom-delete" when args.Length == 3:
+                CustomSignatureStore.Remove(args[1], args[2]);
+                Console.WriteLine($"Deleted custom SHA-256 rule {args[2]}.");
+                return 0;
+            case "--custom-import" when args.Length == 3:
+                Console.WriteLine($"Imported {CustomSignatureStore.Import(args[1], args[2])} custom SHA-256 rules.");
+                return 0;
+            case "--custom-export" when args.Length == 3:
+                Console.WriteLine($"Exported {CustomSignatureStore.Export(args[1], args[2])} custom SHA-256 rules.");
                 return 0;
             default:
                 Console.Error.WriteLine(usage);

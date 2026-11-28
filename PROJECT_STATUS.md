@@ -3,9 +3,13 @@
 Last updated: 2026-11-28
 Status: **M0–M2 stable; M4.1 in development on a separate branch.**
 
+## M4.1 CLI rule management and backup — 2026-11-28 (WINDOWS PENDING)
+- Added metadata and digest editing, rule deletion, strict merge import and non-overwriting export of the custom database. Reads remain snapshot-based; writes are serialized and committed through a same-directory replacement.
+- WPF rule management remains the next M4.1 slice. The scan itself remains report-only.
+
 ## M4.1 CLI first slice — 2026-11-28
 - Add and list user-managed SHA-256 rules, toggle enabled state, and scan against a separate custom database. Hits report the enabled rule ID as a Custom Signature Match. The demo engine entry point keeps its existing behavior.
-- Local Windows regression and [Windows CI](https://github.com/richardlou12717/MiniAV/actions/runs/46190093604) passed on `744c14d`, including storage round-trip, toggling enabled state, duplicate/invalid inputs, match/no-match and unchanged file digest. Structured import/export, metadata editing/deletion and WPF management are follow-up M4.1 work. Hex patterns and YARA remain later proposals.
+- Local Windows regression and [Windows CI](https://github.com/richardlou12717/MiniAV/actions/runs/46190093604) passed on `744c14d`, including storage round-trip, toggling enabled state, duplicate/invalid inputs, match/no-match and unchanged file digest. WPF management remains follow-up M4.1 work. Hex patterns and YARA remain later proposals.
 
 ## Source of truth and branches
 - Private GitHub repository: https://github.com/richardlou12717/MiniAV

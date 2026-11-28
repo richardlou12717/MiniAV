@@ -3,6 +3,18 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using MiniAV.Engines.ClamAV;
 
+if (args is ["--native-packaged-cli-test", var previewPackage])
+{
+    await ClamPackagedCliRegression.RunAsync(previewPackage);
+    return;
+}
+
+if (ClamPackagedCliRegression.IsScannerFixture(args))
+{
+    Environment.ExitCode = ClamPackagedCliRegression.RunScannerFixture(args[^1]);
+    return;
+}
+
 if (args is ["--native-worker-preview-test"])
 {
     await ClamWorkerPreviewRegression.RunAsync();

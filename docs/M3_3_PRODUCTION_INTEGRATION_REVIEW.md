@@ -2,6 +2,10 @@
 
 Date: 2026-10-20. Scope: isolated `WindowsSuspendedLauncher`, `ClamJob`, `ClamProcessRunner`, `ClamAvScanEngine`. **Review only: production runner unchanged, PR #3 Draft.**
 
+## M3.3 Personal-use preview accepted — 2026-11-28
+- The project owner ran the preview locally and reported that it was satisfactory for their personal use. This is user acceptance feedback; no performance measurements or detailed test output were supplied.
+- Keep the published preview available as an opt-in personal-use path. Production integration requires a separate decision, and PR #3 remains Draft.
+
 ## M3.3 Windows x64 prerelease published — 2026-11-28
 - User approved publication of [m3-clamav-preview.1](https://github.com/richardlou12717/MiniAV/releases/tag/m3-clamav-preview.1). The tag resolves to the Windows CI-tested commit `d5c0f5c`.
 - [Windows x64 ZIP](https://github.com/richardlou12717/MiniAV/releases/download/m3-clamav-preview.1/MiniAV-ClamAV-Preview-win-x64-07f3ef6.zip) was re-downloaded from the published release and its SHA-256 matched `04a5ee70feed506a65c7beb3d3fb73c0dc57afb79b2c072661af78b40ccbd149`.

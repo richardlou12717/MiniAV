@@ -17,6 +17,26 @@ jobs:
       - name: Smoke and regression tests
         shell: pwsh
         run: ./scripts/regression-test.ps1
-      - name: Build Windows x64 M4.1 preview packages
+      - name: M3 isolated supervisor release checks
         shell: pwsh
-        run: ./scripts/build-m4-preview.ps1 -OutputDirectory (Join-Path $env:RUNNER_TEMP 'miniav-m4-preview')
+        run: |
+          $project = './tests/MiniAV.ClamAV.Regression'
+          $tests = @(
+            '--native-isolated-result-cancellation-test',
+            '--native-isolated-result-protocol-test',
+            '--native-isolated-reader-supervisor-test',
+            '--native-forced-reader-join-test',
+            '--native-worker-preview-test'
+          )
+          foreach ($test in $tests) {
+            dotnet run --no-build --project $project --configuration Release -- $test
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+      - name: Build combined Windows x64 Preview packages
+        shell: pwsh
+        run: ./scripts/build-clamav-preview.ps1 -OutputDirectory (Join-Path $env:RUNNER_TEMP 'clamav-preview')
+      - name: Smoke test the packaged preview CLI
+        shell: pwsh
+        run: |
+          dotnet run --no-build --project ./tests/MiniAV.ClamAV.Regression --configuration Release -- --native-packaged-cli-test (Join-Path $env:RUNNER_TEMP 'clamav-preview')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

@@ -6,11 +6,16 @@ using System.Windows;
 using Microsoft.Win32;
 using MiniAV.Core;
 using MiniAV.Engines.Hash;
+using MiniAV.Engines.ClamAV;
 
 namespace MiniAV.Wpf;
 
 public partial class MainWindow : Window
 {
+    private const int CustomEngine = 1;
+    private const int ClamAvEngine = 2;
+    private const int SupervisedClamAvEngine = 3;
+
     private CancellationTokenSource? scanCancellation;
     private bool customDatabaseSelected;
     private string demoDatabasePath = DefaultDemoDatabasePath();
@@ -23,6 +28,8 @@ public partial class MainWindow : Window
     }
     private string customDatabasePath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MiniAV.custom-signatures.json");
+    private SupervisedClamAvScanEngine? previewEngine;
+    private (string Executable, string? Database) previewConfiguration;
     private readonly ScanCloseGate closeGate = new();
     private int processed, matched, noMatch, skipped, errors;
     private readonly BlockingCollection<ScanResult> pendingResults = new(new ConcurrentQueue<ScanResult>(), 2000);
@@ -100,6 +107,43 @@ public partial class MainWindow : Window
         if (dialog.ShowDialog(this) == true) TargetBox.Text = dialog.FolderName;
     }
 
+    private void EngineBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e) =>
+        UpdateEngineControls();
+
+    private void UpdateEngineControls()
+    {
+        if (DatabaseBox is null || ManageRulesButton is null || ClamDatabaseBox is null) return;
+        var engine = EngineBox.SelectedIndex;
+        var useClam = engine is ClamAvEngine or SupervisedClamAvEngine;
+        var useCustom = engine == CustomEngine;
+        if (!useClam && useCustom != customDatabaseSelected)
+        {
+            if (customDatabaseSelected)
+                customDatabasePath = DatabaseBox.Text;
+            else
+                demoDatabasePath = DatabaseBox.Text;
+            customDatabaseSelected = useCustom;
+            DatabaseBox.Text = useCustom ? customDatabasePath : demoDatabasePath;
+        }
+
+        DatabaseBox.IsEnabled = BrowseDatabaseButton.IsEnabled = !useClam;
+        ManageRulesButton.IsEnabled = useCustom;
+        ClamExecutableBox.IsEnabled = ClamDatabaseBox.IsEnabled = useClam;
+        BrowseClamExecutableButton.IsEnabled = BrowseClamDatabaseButton.IsEnabled = useClam;
+    }
+
+    private void BrowseClamExecutable_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog { Title = "Choose clamscan.exe", Filter = "ClamAV scanner (clamscan.exe)|clamscan.exe" };
+        if (dialog.ShowDialog(this) == true) ClamExecutableBox.Text = dialog.FileName;
+    }
+
+    private void BrowseClamDatabase_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFolderDialog { Title = "Choose ClamAV signature directory" };
+        if (dialog.ShowDialog(this) == true) ClamDatabaseBox.Text = dialog.FolderName;
+    }
+
     private void BrowseDatabase_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog
@@ -108,21 +152,6 @@ public partial class MainWindow : Window
             Filter = "JSON files (*.json)|*.json|All files (*.*)|*.*"
         };
         if (dialog.ShowDialog(this) == true) DatabaseBox.Text = dialog.FileName;
-    }
-
-    private void SignatureSet_Changed(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
-    {
-        if (DatabaseBox is null || ManageRulesButton is null) return;
-        var useCustom = SignatureSetBox.SelectedIndex == 1;
-        if (useCustom == customDatabaseSelected) return;
-        if (customDatabaseSelected)
-            customDatabasePath = DatabaseBox.Text;
-        else
-            demoDatabasePath = DatabaseBox.Text;
-
-        customDatabaseSelected = useCustom;
-        DatabaseBox.Text = useCustom ? customDatabasePath : demoDatabasePath;
-        ManageRulesButton.IsEnabled = useCustom;
     }
 
     private void ManageRules_Click(object sender, RoutedEventArgs e)
@@ -166,6 +195,7 @@ public partial class MainWindow : Window
         refreshTimer.Tick += (_, _) => FlushPendingResults();
         TargetBox.Text = Path.Combine(Environment.CurrentDirectory, "tests", "fixtures");
         DatabaseBox.Text = demoDatabasePath;
+        UpdateEngineControls();
     }
 
     private async void Start_Click(object sender, RoutedEventArgs e)
@@ -207,13 +237,45 @@ public partial class MainWindow : Window
             MaxFileBytes: mibValue is long maxMiB ? maxMiB * 1024L * 1024L : null,
             MaxScanDuration: secondsValue is long seconds ? TimeSpan.FromSeconds(seconds) : null);
 
-        HashScanEngine engine;
-        try { engine = customDatabaseSelected ? HashScanEngine.LoadCustom(dbPath) : HashScanEngine.Load(dbPath); }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
-            or System.Text.Json.JsonException or NotSupportedException or ArgumentException)
+        IScanEngine engine;
+        if (EngineBox.SelectedIndex is ClamAvEngine or SupervisedClamAvEngine)
         {
-            MessageBox.Show(this, ex.Message, "Cannot load signature database", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
+            try
+            {
+                var executable = ClamExecutableBox.Text.Trim();
+                var databaseInput = ClamDatabaseBox.Text.Trim();
+                var database = string.IsNullOrWhiteSpace(databaseInput) ? null : databaseInput;
+                if (EngineBox.SelectedIndex == SupervisedClamAvEngine)
+                {
+                    var configuration = (executable, database);
+                    if (previewEngine is null || previewConfiguration != configuration)
+                    {
+                        previewEngine = new SupervisedClamAvScanEngine(
+                            SupervisedClamAvScanEngine.BundledWorkerPath, executable, database);
+                        previewConfiguration = configuration;
+                    }
+                    engine = previewEngine;
+                }
+                else
+                {
+                    engine = new ClamAvScanEngine(executable, database);
+                }
+            }
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+            {
+                MessageBox.Show(this, ex.Message, "Invalid ClamAV configuration", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+        }
+        else
+        {
+            try { engine = customDatabaseSelected ? HashScanEngine.LoadCustom(dbPath) : HashScanEngine.Load(dbPath); }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
+                or System.Text.Json.JsonException or NotSupportedException or ArgumentException)
+            {
+                MessageBox.Show(this, ex.Message, "Cannot load signature database", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
         }
 
         closeGate.ScanStarted();
@@ -230,11 +292,19 @@ public partial class MainWindow : Window
         CancelButton.IsEnabled = true;
         TargetBox.IsEnabled = false;
         DatabaseBox.IsEnabled = false;
-        SignatureSetBox.IsEnabled = ManageRulesButton.IsEnabled = false;
+        ManageRulesButton.IsEnabled = false;
+        EngineBox.IsEnabled = ClamExecutableBox.IsEnabled = ClamDatabaseBox.IsEnabled = false;
+        BrowseClamExecutableButton.IsEnabled = BrowseClamDatabaseButton.IsEnabled = false;
         MaxFilesBox.IsEnabled = MaxFileMiBBox.IsEnabled = MaxDurationBox.IsEnabled = false;
         BrowseFileButton.IsEnabled = BrowseFolderButton.IsEnabled = BrowseDatabaseButton.IsEnabled = false;
         BusyBar.Visibility = Visibility.Visible;
-        StatusText.Text = "Scanning...";
+        StatusText.Text = EngineBox.SelectedIndex switch
+        {
+            SupervisedClamAvEngine => "Scanning using the supervised ClamAV Worker preview...",
+            ClamAvEngine => "Scanning using ClamAV (database freshness unverified)...",
+            CustomEngine => "Scanning using custom signatures...",
+            _ => "Scanning using demo SHA-256 signatures..."
+        };
 
         try
         {
@@ -269,11 +339,10 @@ public partial class MainWindow : Window
             StartButton.IsEnabled = true;
             CancelButton.IsEnabled = false;
             TargetBox.IsEnabled = true;
-            DatabaseBox.IsEnabled = true;
-            SignatureSetBox.IsEnabled = true;
-            ManageRulesButton.IsEnabled = customDatabaseSelected;
+            EngineBox.IsEnabled = true;
+            UpdateEngineControls();
             MaxFilesBox.IsEnabled = MaxFileMiBBox.IsEnabled = MaxDurationBox.IsEnabled = true;
-            BrowseFileButton.IsEnabled = BrowseFolderButton.IsEnabled = BrowseDatabaseButton.IsEnabled = true;
+            BrowseFileButton.IsEnabled = BrowseFolderButton.IsEnabled = true;
             SaveLogButton.IsEnabled = ResultsBox.Text.Length > 0;
             scanCancellation?.Dispose();
             scanCancellation = null;

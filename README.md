@@ -83,7 +83,7 @@ Editing keeps the rule ID and enabled state. Omitted description and source valu
 
 ### WPF
 
-Choose **Custom signatures** under **Signature set**, then select a database or keep the default in your Local AppData folder. **Manage rules** opens the rule list and editor. Use **New rule** to start a rule, or select an existing entry to edit, enable, disable or delete it. Import and export use the same format and validation as the CLI. Return to the main window to scan. Matches appear as **Custom Signature Match** with the rule ID.
+Choose **Custom signatures** under **Detection engine**, then select a database or keep the default in your Local AppData folder. **Manage rules** opens the rule list and editor. Use **New rule** to start a rule, or select an existing entry to edit, enable, disable or delete it. Import and export use the same format and validation as the CLI. Return to the main window to scan. Matches appear as **Custom Signature Match** with the rule ID.
 
 ### Windows x64 package
 
@@ -105,3 +105,16 @@ dotnet run --project $cli -- --custom-edit-pattern '.\my-signatures.json' patter
 ```
 
 A database can contain both SHA-256 and byte-pattern rules. Older SHA-256-only databases remain readable. Saving patterns uses database format 2, which requires an M4.2-compatible application. With enabled patterns, the scanner examines at most 32 MiB per file and applies a finite work budget. Reaching either limit reports an incomplete scan. There are at most 32 pattern rules per database. SHA-256 matches take precedence; otherwise the first matching pattern in database order is reported. Broad patterns can match harmless files. All matches are report-only.
+
+## Combined Windows x64 preview
+
+Build one package with custom signatures and both opt-in ClamAV modes. The .NET 10 SDK is required. Choose a new output directory.
+
+```powershell
+.\scripts\build-clamav-preview.ps1 -OutputDirectory .\artifacts\clamav-preview
+.\artifacts\clamav-preview\MiniAV.Cli\MiniAV.Cli.exe --path .\README.md --engine clamav-preview --clamav-exe 'C:\Program Files\ClamAV\clamscan.exe'
+```
+
+The WPF engine selector offers **Custom signatures**, **ClamAV (optional; locally installed)**, and **ClamAV supervised Worker (preview)**. Demo SHA-256 remains the default. Keep the included `ClamAV.Worker` directory beside the app, and supply a locally installed ClamAV with current signatures. The framework-dependent package requires the .NET 10 Desktop Runtime.
+
+The preview starts one Worker per file and accepts its bounded result only after confirmed process and Job cleanup. Unconfirmed cleanup produces an incomplete scan and disables further launches in that supervisor instance. Windows may fail to confirm teardown after an ambiguous Job-handle close or an uninterruptible kernel I/O operation. The preview does not provide a security sandbox.

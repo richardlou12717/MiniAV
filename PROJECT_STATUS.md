@@ -1,11 +1,37 @@
 # MiniAV — Project Status / Cross-session Handoff
 
-Last updated: 2026-10-17
-Status: **M0, M1, M2 complete and merged; M3 not started.**
+Last updated: 2026-11-28
+Status: **M0–M2 stable; the agreed M4.1/M4.2 scope is accepted on its separate development branch.**
+
+## M4 Windows x64 prerelease published — 2026-11-28
+- With user authorization, published [m4-custom-signatures-preview.1](https://github.com/richardlou12717/MiniAV/releases/tag/m4-custom-signatures-preview.1) at Windows CI-tested commit `1ccc940`.
+- Re-downloaded the [published ZIP](https://github.com/richardlou12717/MiniAV/releases/download/m4-custom-signatures-preview.1/MiniAV-M4-Custom-Signatures-win-x64-1ccc940.zip) and verified SHA-256 `0B3943F59C8F6FB088D3DDBF456650F03B2033809002DA649B2C8A02912F294A`. The preview covers M4.1 SHA-256 and M4.2 byte patterns.
+- The M3 ClamAV prerelease remains separate. Optional YARA and sample-assisted authoring remain deferred.
+
+## M4.2 Bounded byte-pattern scanning — 2026-11-28 (WINDOWS PASS)
+- [Windows CI](https://github.com/richardlou12717/MiniAV/actions/runs/46192109887) and local regression passed on `1ccc940`. Coverage includes split-buffer matching, a Unicode path, fixed/wildcard patterns, mixed SHA-256 priority, and incomplete results at size/work limits. Packaged CLI and WPF both passed harmless-file smoke; WPF also verified editing an offset changes the match result.
+- Custom databases can contain SHA-256 digests and byte patterns. CLI and WPF support hex values, whole-byte wildcards and optional zero-based offsets. Pattern rules use format v2; hash-only v1 databases remain readable.
+- Scans use overlapping 128 KiB chunks, no more than 32 pattern rules, a 32 MiB file limit and a per-file matching-work limit. Limits report an incomplete scan. Matches remain report-only.
+- Optional YARA and sample-assisted authoring are deferred in the agreed M4 scope. The accepted Windows x64 candidate is `MiniAV-M4-Custom-Signatures-win-x64-1ccc940.zip` (SHA-256 `0B3943F59C8F6FB088D3DDBF456650F03B2033809002DA649B2C8A02912F294A`). It was subsequently published with the user's approval as recorded above.
+
+## M4.1 Windows x64 preview candidate — 2026-11-28 (ACCEPTED)
+- Added an explicit Custom SHA-256 selection and a rule manager for editing, enabling, disabling, deletion, import and export. Both interfaces use the same store and the same report-only hash scan implementation.
+- Packaged CLI and local WPF acceptance passed on `5ac8dfa`. WPF covered default/custom mode switching, rejecting an invalid digest, adding/editing/disabling/enabling, disabled no-match, enabled match, and unchanged file hash. CLI package independently passed adding and scanning a harmless fixture.
+- [Windows CI](https://github.com/richardlou12717/MiniAV/actions/runs/46190999447) passed builds, CLI/Core regressions, and both package builds.
+- Candidate ZIP `MiniAV-M4.1-SHA256-Preview-win-x64-5ac8dfa.zip` is ready locally. SHA-256 `AE4FC94FB6F2268E44346233C26FD51C4BEFF783764F96AC75145A523612FCD9`. This is a separate release candidate based on stable main, with M3 continuing on its own prerelease. Publication awaits explicit approval.
+
+## M4.1 CLI rule management and backup — 2026-11-28 (WINDOWS PASS)
+- Local Windows and [Windows CI](https://github.com/richardlou12717/MiniAV/actions/runs/46190500104) passed on `9315b1f`. The new tests cover edit and delete, export without overwrite, merging with enabled state preserved, and byte-for-byte rollback on conflicting or malformed input.
+- Added metadata and digest editing, rule deletion, strict merge import and non-overwriting export of the custom database. Reads remain snapshot-based; writes are serialized and committed through a same-directory replacement.
+- WPF rule management is tracked above. The scan itself remains report-only.
+
+## M4.1 CLI first slice — 2026-11-28
+- Add and list user-managed SHA-256 rules, toggle enabled state, and scan against a separate custom database. Hits report the enabled rule ID as a Custom Signature Match. The demo engine entry point keeps its existing behavior.
+- Local Windows regression and [Windows CI](https://github.com/richardlou12717/MiniAV/actions/runs/46190093604) passed on `744c14d`, including storage round-trip, toggling enabled state, duplicate/invalid inputs, match/no-match and unchanged file digest. WPF management is tracked above. Hex patterns and YARA remain later proposals.
 
 ## Source of truth and branches
 - Private GitHub repository: https://github.com/richardlou12717/MiniAV
-- Stable branch: `main`. Current development milestone: M3 planning only.
+- Stable branch: `main`. M4.1 development branch: `feature/m4-custom-sha256`. M3 remains separately available as an opt-in preview.
 - M1: PR #1 merged on 2026-10-17 (`d9efa61bcb9de3d7c7889a9fb53157a5da083990`).
 - M2: PR #2 merged on 2026-10-17 (`64e366996d19e4d2e02bd3540326c883b57f35e5`).
 - M2 feature branch `feature/m2-scan-foundation` is historical; do not develop M3 on it.

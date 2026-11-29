@@ -52,3 +52,56 @@ The WPF interface supports optional limits for file count, file size (MiB), and 
 - The experimental ClamAV integration is confined to a separate branch and remains subject to further safety validation.
 
 For design details, see the [architecture](docs/02_ARCHITECTURE.md), [security model](docs/03_SECURITY_MODEL.md), and [roadmap](docs/04_ROADMAP.md). The [project status](PROJECT_STATUS.md) documents the stable branch.
+
+## M4.1 Custom SHA-256 signatures
+
+Create a separate custom database by adding a known SHA-256 digest. The first add creates the file in an existing, writable folder.
+
+```powershell
+$digest = (Get-FileHash -LiteralPath '.\my-file.txt' -Algorithm SHA256).Hash
+$cli = '.\src\MiniAV.Cli'
+dotnet run --project $cli -- --custom-add '.\my-signatures.json' personal-001 $digest 'My file rule'
+dotnet run --project $cli -- --custom-list '.\my-signatures.json'
+dotnet run --project $cli -- --path '.\my-file.txt' --custom-db '.\my-signatures.json'
+dotnet run --project $cli -- --custom-disable '.\my-signatures.json' personal-001
+```
+
+Use `--custom-enable` to enable the same rule again. `--custom-add` also accepts an optional description and optional source. Keep the database separate from the demo signatures. One digest and one ID per rule are allowed, with case-insensitive duplicate checks. The store supports up to 1,000 rules and a 1 MiB JSON file. A `.lock` sidecar coordinates concurrent writes.
+
+A **Custom Signature Match** reports that a file matches a user-entered digest. It is report-only and makes no malware determination. A scan reads a snapshot of enabled rules when it starts. Each summary includes a snapshot revision for reference.
+
+Manage and back up the custom database:
+
+```powershell
+dotnet run --project $cli -- --custom-edit '.\my-signatures.json' personal-001 $digest 'Renamed rule'
+dotnet run --project $cli -- --custom-export '.\my-signatures.json' '.\signature-backup.json'
+dotnet run --project $cli -- --custom-import '.\another-signatures.json' '.\signature-backup.json'
+dotnet run --project $cli -- --custom-delete '.\my-signatures.json' personal-001
+```
+
+Editing keeps the rule ID and enabled state. Omitted description and source values are preserved. Deleting a rule removes only its entry. Export writes a new file and refuses an existing destination. Import merges into the destination and rejects the whole batch if any rule is invalid or a rule ID or digest conflicts. Imported rules keep their enabled state and metadata.
+
+### WPF
+
+Choose **Custom signatures** under **Signature set**, then select a database or keep the default in your Local AppData folder. **Manage rules** opens the rule list and editor. Use **New rule** to start a rule, or select an existing entry to edit, enable, disable or delete it. Import and export use the same format and validation as the CLI. Return to the main window to scan. Matches appear as **Custom Signature Match** with the rule ID.
+
+### Windows x64 package
+
+Build the CLI and WPF folders with the .NET 10 SDK from the repository root:
+
+```powershell
+.\scripts\build-m4-preview.ps1 -OutputDirectory .\artifacts\m4-preview
+```
+
+The framework-dependent package requires the .NET 10 Desktop Runtime. Open `MiniAV.Wpf\MiniAV.Wpf.exe`, or run `MiniAV.Cli\MiniAV.Cli.exe` with the commands above in place of `dotnet run --project $cli --`. Keep each app's files together.
+
+## M4.2 Custom byte patterns
+
+Choose **Byte pattern** when adding a rule in WPF. Enter 2–64 space-separated hexadecimal bytes, using `??` for a full-byte wildcard. At least two bytes must be fixed. Leave offset blank for a match anywhere or supply a zero-based decimal offset.
+
+```powershell
+dotnet run --project $cli -- --custom-add-pattern '.\my-signatures.json' pattern-001 '4D ?? 41 56' any 'My byte pattern'
+dotnet run --project $cli -- --custom-edit-pattern '.\my-signatures.json' pattern-001 '4D ?? 41 56' 128 'Fixed offset'
+```
+
+A database can contain both SHA-256 and byte-pattern rules. Older SHA-256-only databases remain readable. Saving patterns uses database format 2, which requires an M4.2-compatible application. With enabled patterns, the scanner examines at most 32 MiB per file and applies a finite work budget. Reaching either limit reports an incomplete scan. There are at most 32 pattern rules per database. SHA-256 matches take precedence; otherwise the first matching pattern in database order is reported. Broad patterns can match harmless files. All matches are report-only.

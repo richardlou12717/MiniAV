@@ -6,7 +6,9 @@ Status: **M0–M2 and M4.1/M4.2 are available on stable `main`.**
 ## Combined M3/M4 Windows preview
 - Integration takes place on `feature/m3-m4-integration`. It combines stable M4 custom signatures with the existing opt-in ClamAV adapter and supervised Worker.
 - Demo SHA-256 remains the default. Both ClamAV modes are explicit selections. Draft PR #3 and the published standalone previews remain the references for prior M3 acceptance.
-- Joint Windows acceptance is pending.
+- Joint Windows acceptance passed on `8411239`. The packaged CLI exercised both ClamAV modes with a controlled scanner, SHA-256 and byte-pattern matches, and rejection of mixed engine flags. The supervised CLI also passed a harmless-file scan with the installed ClamAV signature database. The packaged WPF passed switching between custom signatures and both ClamAV modes with a controlled scanner, preserving the custom database path and scanned file contents.
+- [Windows CI](https://github.com/richardlou12717/MiniAV/actions/runs/46217681139) passed CLI/WPF builds, regression tests, supervised Worker checks, combined packaging and the packaged CLI smoke.
+- Local candidate `MiniAV-M3-M4-Combined-Windows-x64-8411239.zip`. SHA-256 `5EF3FBAFF46ACB61B0FCEC1A9F5FC35C68861EBCC839322107B15E7AFCAD406A`. No release was published. Integration remains separate from `main` and PR #3.
 
 ## M4 custom signatures merged — 2026-11-28
 - [PR #4](https://github.com/richardlou12717/MiniAV/pull/4) merged M4.1 SHA-256 and M4.2 byte patterns into `main` at `13b848d`. [Windows CI](https://github.com/richardlou12717/MiniAV/actions/runs/46216264744) passed for the integration commit before merging.

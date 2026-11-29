@@ -30,6 +30,8 @@ MiniAV is an **open-source, experimental Windows file-scanning project** built w
 | `scripts/regression-test.ps1` | Windows regression test runner |
 | `.github/workflows/windows-ci.yml` | Automated Windows build and regression checks |
 
+For an extracted ZIP, see [Use the combined Windows x64 package](#use-the-combined-windows-x64-package).
+
 ## Run locally (Windows)
 
 Install the .NET 10 SDK and run these commands from the repository root:
@@ -40,7 +42,7 @@ dotnet run --project .\src\MiniAV.Wpf -c Release
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\regression-test.ps1
 ```
 
-CLI exit codes: `0` = no demonstration match and no reported error; `1` = demonstration signature match; `2` = invalid arguments; `3` = scan error, limit, or unavailable engine; `130` = user cancellation. A zero exit code is **not** proof that scanned files are harmless.
+CLI exit codes: `0` = no match and no reported error; `1` = signature match; `2` = invalid arguments; `3` = scan error, limit, or unavailable engine; `130` = user cancellation. A zero exit code is **not** proof that scanned files are harmless.
 
 The WPF interface supports optional limits for file count, file size (MiB), and scan duration. Cancelled or limited scans are marked as incomplete. The UI keeps only a bounded log; if truncated, an exported report is labeled `PARTIAL DISPLAY LOG`, not a complete audit trail.
 
@@ -106,15 +108,79 @@ dotnet run --project $cli -- --custom-edit-pattern '.\my-signatures.json' patter
 
 A database can contain both SHA-256 and byte-pattern rules. Older SHA-256-only databases remain readable. Saving patterns uses database format 2, which requires an M4.2-compatible application. With enabled patterns, the scanner examines at most 32 MiB per file and applies a finite work budget. Reaching either limit reports an incomplete scan. There are at most 32 pattern rules per database. SHA-256 matches take precedence; otherwise the first matching pattern in database order is reported. Broad patterns can match harmless files. All matches are report-only.
 
-## Combined Windows x64 preview
+## Use the combined Windows x64 package
 
-Build one package with custom signatures and both opt-in ClamAV modes. The .NET 10 SDK is required. Choose a new output directory.
+Install the **.NET 10 Desktop Runtime (x64)**, then extract the ZIP to a folder you can write to. Keep each app's files together, including the `ClamAV.Worker` folder beside its executable. The .NET SDK is only needed to build from source.
+
+ClamAV is optional. To use it, install ClamAV separately and keep its signature database current. You can use the demo and custom signature modes without installing ClamAV.
+
+### Scan with the desktop app
+
+1. Run `MiniAV.Wpf\MiniAV.Wpf.exe`. Choose a file or folder under **File or directory**.
+2. Select one **Detection engine**:
+
+   | Engine | What to configure |
+   |---|---|
+   | **Demo SHA-256 Hash (default)** | Use the bundled JSON database to try the interface with demonstration signatures. |
+   | **Custom signatures** | Choose a custom JSON database or keep the default in Local AppData. Open **Manage rules** to add or import rules. |
+   | **ClamAV (optional; locally installed)** | Enter the absolute path to `clamscan.exe`. Enter a signature directory if you want to override ClamAV's default. |
+   | **ClamAV supervised Worker (preview)** | Use the same ClamAV paths. The app launches a bundled Worker for each file and checks its cleanup before reporting the result. |
+
+3. Set optional limits for file count, file size or scan duration, then select **Start scan**. Use **Cancel** to stop a scan or **Save log** to export the displayed results.
+
+On a standard local installation, the ClamAV paths can be `C:\Program Files\ClamAV\clamscan.exe` and `C:\Program Files\ClamAV\database`. Use your actual paths if they differ.
+
+### Add a custom rule
+
+In **Manage rules**, select **New rule**, give it a unique ID and name, and choose a rule type:
+
+- **SHA-256** matches the complete contents of one file. Use `(Get-FileHash -LiteralPath 'C:\path\to\file' -Algorithm SHA256).Hash` to calculate its digest.
+- **Byte pattern** matches a sequence of bytes, such as `4D 69 ?? 69`. Use `??` for a full-byte wildcard. Leave the offset blank to match anywhere, or enter a zero-based decimal offset.
+
+Select **Add rule**, close the manager, and scan the target. Only enabled rules participate. To back up your rules, reopen the manager and choose **Export** with a new filename. **Import** merges rules and rejects the entire batch if a rule is invalid or conflicts with an existing one.
+
+### Try the packaged CLI in PowerShell
+
+Open PowerShell in the extracted package folder. This example creates a temporary harmless file and scans it with both rule types in succession:
 
 ```powershell
-.\scripts\build-clamav-preview.ps1 -OutputDirectory .\artifacts\clamav-preview
-.\artifacts\clamav-preview\MiniAV.Cli\MiniAV.Cli.exe --path .\README.md --engine clamav-preview --clamav-exe 'C:\Program Files\ClamAV\clamscan.exe'
+$cli = '.\MiniAV.Cli\MiniAV.Cli.exe'
+$example = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ('miniav-example-' + [guid]::NewGuid()))
+$target = Join-Path $example.FullName 'sample.txt'
+$db = Join-Path $example.FullName 'custom-rules.json'
+Set-Content -LiteralPath $target -Value 'MiniAV harmless example' -Encoding ASCII
+$digest = (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash
+
+& $cli --custom-add $db sha-demo $digest 'Harmless SHA-256 example'
+& $cli --path $target --custom-db $db
+& $cli --custom-disable $db sha-demo
+& $cli --custom-add-pattern $db byte-demo '4D 69 ?? 69' 0 'Harmless byte example'
+& $cli --path $target --custom-db $db
 ```
 
-The WPF engine selector offers **Custom signatures**, **ClamAV (optional; locally installed)**, and **ClamAV supervised Worker (preview)**. Demo SHA-256 remains the default. Keep the included `ClamAV.Worker` directory beside the app, and supply a locally installed ClamAV with current signatures. The framework-dependent package requires the .NET 10 Desktop Runtime.
+The first scan reports `sha-demo`; the second reports `byte-demo`. Both return exit code `1` for a match.
 
-The preview starts one Worker per file and accepts its bounded result only after confirmed process and Job cleanup. Unconfirmed cleanup produces an incomplete scan and disables further launches in that supervisor instance. Windows may fail to confirm teardown after an ambiguous Job-handle close or an uninterruptible kernel I/O operation. The preview does not provide a security sandbox.
+To scan the same example with supervised ClamAV, select it explicitly:
+
+```powershell
+& $cli --path $target --engine clamav-preview `
+  --clamav-exe 'C:\Program Files\ClamAV\clamscan.exe' `
+  --clamav-db 'C:\Program Files\ClamAV\database'
+```
+
+Use `--engine clamav` for the ordinary ClamAV adapter. A scan uses one engine at a time.
+
+### Interpret scan results
+
+- **Custom Signature Match** identifies a rule that matched. A rule can match a harmless file. MiniAV reports the result without taking action on the file.
+- **NO_MATCH** means the selected engine reported no match. It does not establish that the file is safe.
+- **Error**, **Skipped**, and **Cancelled** identify files or scans that need separate attention. With enabled byte patterns, files over 32 MiB or scans that exhaust the matching budget are reported as incomplete.
+- The supervised ClamAV preview reports an incomplete scan and stops further launches in that supervisor instance if it cannot confirm cleanup. Windows may be unable to confirm cleanup after an ambiguous Job-handle close or uninterruptible kernel I/O.
+
+### Build the combined package from source
+
+With the .NET 10 SDK, run this from the repository root. Choose an output folder that does not already exist.
+
+```powershell
+.\scripts\build-clamav-preview.ps1 -OutputDirectory .\artifacts\combined-preview
+```

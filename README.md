@@ -2,11 +2,11 @@
 
 MiniAV is an **open-source, experimental Windows file-scanning project** built with C# and .NET 10. Its purpose is to explore modular scanning, safe failure handling, resource limits, and repeatable testing—not to provide production antivirus protection.
 
-**Stable `main`:** M0/M1/M2 completed (CLI, WPF desktop UI, modular scan coordinator, and local SHA-256 demonstration signatures).
+**Stable `main`:** M0–M2 and M4 are available on `main`. The CLI and WPF support the demonstration database and user-managed SHA-256 and byte-pattern signatures.
 
 **Under development:** M3, an optional out-of-process ClamAV adapter, remains in [Draft PR #3](https://github.com/richardlou12717/MiniAV/pull/3) and **has not been merged into `main`**. Its experimental native Windows launcher and cleanup work must not be confused with the default production runner. See the [development branch status](https://github.com/richardlou12717/MiniAV/blob/feature/m3-clamav-adapter/PROJECT_STATUS.md) for progress and unresolved safety constraints.
 
-> **Security notice:** MiniAV is a prototype, not a replacement for Microsoft Defender or a production antivirus product. The stable scanner only matches harmless local SHA-256 demonstration signatures. `NO_MATCH` does not establish that a file is safe. Do not disable existing endpoint protection.
+> **Security notice:** MiniAV is a prototype, not a replacement for Microsoft Defender or a production antivirus product. The scanner matches local demonstration or user-defined signatures and reports matches for review. `NO_MATCH` does not establish that a file is safe. Do not disable existing endpoint protection.
 
 ## Features on `main`
 

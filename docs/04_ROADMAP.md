@@ -7,7 +7,7 @@
 | M2 | WPF GUI, reporting, cancellation, resource limits, bounded UI logs, regressions | Completed; PR #2 merged |
 | M2.1 | Explicitly authorized quarantine and reversible restoration | Not implemented; separate safety design required |
 | M3 | Optional out-of-process ClamAV adapter and related safety analysis | In progress on feature branch; Draft PR #3 unmerged |
-| M4 | Concurrency, incremental caching, further performance improvements | Future |
+| M4 | User-managed SHA-256 rules and bounded byte patterns | Complete for M4.1/M4.2, PR #4 merged |
 
 ## M3 integration gates
 
@@ -17,4 +17,4 @@ Before any production runner replacement or merge, unresolved native failure and
 
 ## Security disclaimer
 
-Only harmless demonstration signatures are supported in the stable scanner. `NO_MATCH` is not proof of safety. Do not substitute MiniAV for Microsoft Defender. No automatic quarantine, deletion, movement, or execution of scanned files.
+The stable scanner supports demonstration and user-defined signatures. A custom match is report-only and can occur in harmless files. `NO_MATCH` is not proof of safety. Do not substitute MiniAV for Microsoft Defender. No automatic quarantine, deletion, movement, or execution of scanned files.

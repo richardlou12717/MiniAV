@@ -1,6 +1,6 @@
 # M4 — Custom Signature Engine (Future Proposal)
 
-**Status:** The agreed M4.1 SHA-256 and M4.2 byte-pattern scope has passed Windows acceptance on an independent branch from stable main. M3 remains an opt-in preview on its own branch.
+**Status:** The agreed M4.1 SHA-256 and M4.2 byte-pattern scope passed Windows acceptance and merged into stable `main` via PR #4. M3 remains an opt-in preview on its own branch.
 
 ## Purpose
 
@@ -28,4 +28,4 @@ Make MiniAV a lightweight, transparent, user-customizable on-demand scanner alon
 - Benign common-pattern false-positive demonstrations; explicit Custom Signature Match UX; no automatic destructive actions.
 - Regression tests for rule import/export parsing, concurrent scans and signature version consistency.
 
-M4.2 byte patterns are implemented in the M4 development branch. Optional YARA and signature authoring remain separately scoped proposals. This work does not alter M3 scope.
+M4.2 byte patterns are available on `main`. Optional YARA and signature authoring remain separately scoped proposals. This work does not alter M3 scope.
